@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Activity, Users, ShieldAlert, LayoutDashboard, Mic, Cpu, Volume2, Sliders } from 'lucide-react';
+import { Activity, Users, ShieldAlert, LayoutDashboard, Mic, Cpu, Volume2, Sliders, Sparkles } from 'lucide-react';
 import LiveCallMonitor from './LiveCallMonitor';
 import UserCreditManager from './AdminUserList'; // Pending creation
 import SystemControlPanel from './AdminSystemPanel'; // Pending creation
@@ -9,6 +9,7 @@ import VoiceSelector from './VoiceSelector';
 import LLMModelManager from './LLMModelManager';
 import TTSModelManager from './TTSModelManager';
 import PipelineManager from './PipelineManager';
+import CallAnalysisManager from './CallAnalysisManager';
 
 const AdminDashboard = () => {
     const [activeTab, setActiveTab] = useState('live');
@@ -80,6 +81,8 @@ const AdminDashboard = () => {
                 return <TTSModelManager />;
             case 'pipeline':
                 return <PipelineManager onNavigateTab={setActiveTab} />;
+            case 'analysis':
+                return <CallAnalysisManager />;
             default:
                 return <LiveCallMonitor />;
         }
@@ -158,6 +161,13 @@ const AdminDashboard = () => {
                 >
                     <Sliders size={18} />
                     Pipeline & STT
+                </button>
+                <button
+                    style={styles.tab(activeTab === 'analysis')}
+                    onClick={() => setActiveTab('analysis')}
+                >
+                    <Sparkles size={18} />
+                    Call Intelligence
                 </button>
             </div>
 

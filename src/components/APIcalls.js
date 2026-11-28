@@ -187,6 +187,30 @@ export const callsApi = {
     return response.data;
   },
 
+  getAnalysisSetting: async () => {
+    const response = await api.get('/api/admin/analysis-setting/');
+    return response.data;
+  },
+
+  updateAnalysisSetting: async (payload) => {
+    const response = await api.post('/api/admin/analysis-setting/update/', payload);
+    return response.data;
+  },
+
+  testAnalysisSetting: async (payload) => {
+    const response = await api.post('/api/admin/analysis-setting/test/', payload, {
+      timeout: 130000,
+    });
+    return response.data;
+  },
+
+  analyzeCall: async (callId, mode = 'both') => {
+    const response = await api.post(`/api/calls/${callId}/analyze/`, { mode }, {
+      timeout: 130000,
+    });
+    return response.data;
+  },
+
   runProviderBenchmark: async (arg1, arg2 = 3) => {
     const opts = typeof arg1 === 'object' && arg1 !== null
       ? arg1

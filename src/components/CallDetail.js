@@ -13,9 +13,14 @@ import {
   Volume2,
   ExternalLink,
   Play,
-  ArrowDown
+  ArrowDown,
+  Sparkles,
+  RefreshCw,
+  Loader2
 } from 'lucide-react';
 import axios from 'axios';
+import { callsApi } from './APIcalls';
+import CallIntelligenceCard from './CallIntelligenceCard';
 import '../CallDetail.css';
 
 function CallDetail() {
@@ -29,6 +34,8 @@ function CallDetail() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
   const [activeTurnIndex, setActiveTurnIndex] = useState(-1);
+  const [analyzingMode, setAnalyzingMode] = useState(null);
+  const [analyzeError, setAnalyzeError] = useState(null);
 
   const audioRef = useRef(null);
   const timelineRef = useRef(null);
@@ -152,6 +159,23 @@ function CallDetail() {
 
     if (curIdx !== activeTurnIndex) {
       setActiveTurnIndex(curIdx);
+    }
+  };
+
+  const handleAnalyzeCall = async (mode) => {
+    setAnalyzingMode(mode);
+    setAnalyzeError(null);
+    try {
+      const res = await callsApi.analyzeCall(id, mode);
+      setCall((prev) => ({
+        ...prev,
+        ...(res.summary !== undefined ? { summary: res.summary } : {}),
+        ...(res.decision_analysis !== undefined ? { decision_analysis: res.decision_analysis } : {}),
+      }));
+    } catch (err) {
+      setAnalyzeError(err?.response?.data?.error || 'שגיאה בהרצת הניתוח.');
+    } finally {
+      setAnalyzingMode(null);
     }
   };
 
@@ -298,17 +322,84 @@ function CallDetail() {
       })()}
 
       <div className="call-summary-container">
-        <h3>Summary</h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+          <h3 style={{ margin: 0 }}>Summary</h3>
+          <button
+            type="button"
+            onClick={() => handleAnalyzeCall('summary')}
+            disabled={!!analyzingMode}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '8px',
+              border: '1px solid #cbd5e1',
+              background: '#f8fafc',
+              color: '#0f172a',
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {analyzingMode === 'summary' ? <Loader2 size={14} /> : <RefreshCw size={14} />}
+            הפק סיכום מחדש
+          </button>
+        </div>
         <div className="call-summary-content">
-          {call.summary ? (
+          {call.summary && (Array.isArray(call.summary) ? call.summary.length > 0 : String(call.summary).trim() !== '') ? (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
-              <p dir="rtl" style={{ margin: 0, flexGrow: 1, textAlign: 'right' }}>{call.summary}</p>
-              {renderSummaryIcon(call.summary)}
+              <p dir="rtl" style={{ margin: 0, flexGrow: 1, textAlign: 'right', whiteSpace: 'pre-wrap' }}>
+                {Array.isArray(call.summary) ? call.summary.join('\n') : call.summary}
+              </p>
+              {renderSummaryIcon(Array.isArray(call.summary) ? call.summary.join(' ') : call.summary)}
             </div>
           ) : (
             <p className="no-summary">No summary available for this call.</p>
           )}
         </div>
+      </div>
+
+      <div className="call-summary-container" style={{ marginTop: '1.5rem', marginBottom: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '8px' }}>
+          <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Sparkles size={19} color="#7e22ce" />
+            Google Decision — Call Intelligence
+          </h3>
+          <button
+            type="button"
+            onClick={() => handleAnalyzeCall('decision')}
+            disabled={!!analyzingMode}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: '8px',
+              border: '1px solid #d8b4fe',
+              background: '#faf5ff',
+              color: '#6b21a8',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {analyzingMode === 'decision' ? <Loader2 size={14} /> : <Sparkles size={14} />}
+            {call.decision_analysis ? 'נתח מחדש' : 'נתח עם Google Decision'}
+          </button>
+        </div>
+        {analyzeError && (
+          <div style={{ color: '#b91c1c', fontSize: '0.85rem', marginBottom: '8px', fontWeight: 600 }}>
+            {analyzeError}
+          </div>
+        )}
+        {call.decision_analysis ? (
+          <CallIntelligenceCard data={call.decision_analysis} />
+        ) : (
+          <div className="call-summary-content" dir="rtl" style={{ textAlign: 'right', color: '#64748b' }}>
+            השיחה עדיין לא נותחה עם Google Decision. לחץ על &quot;נתח עם Google Decision&quot; להפקת סנטימנט, זיהוי כעס וציון איכות שיחה.
+          </div>
+        )}
       </div>
 
       <div className="conversation-container">

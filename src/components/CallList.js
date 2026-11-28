@@ -496,6 +496,7 @@ const CallList = () => {
                                 </span>
                             </th>
                             <th style={styles.tableTh}>Record</th>
+                            <th style={styles.tableTh}>AI Insights</th>
                             <th style={styles.tableTh}>Actions</th>
                         </tr></thead>
                         <tbody>{calls.map(call => {
@@ -579,6 +580,53 @@ const CallList = () => {
                                             />
                                         ) : (
                                             <span style={{ fontSize: '0.85rem', color: '#95a5a6' }}>N/A</span>
+                                        )}
+                                    </td>
+                                    <td style={styles.tableTd}>
+                                        {call.decision_summary ? (
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                                <span
+                                                    style={{
+                                                        padding: '3px 8px',
+                                                        borderRadius: '999px',
+                                                        fontSize: '0.76rem',
+                                                        fontWeight: 700,
+                                                        backgroundColor:
+                                                            call.decision_summary.health_score >= 75
+                                                                ? '#ecfdf5'
+                                                                : call.decision_summary.health_score >= 50
+                                                                ? '#fffbeb'
+                                                                : '#fef2f2',
+                                                        color:
+                                                            call.decision_summary.health_score >= 75
+                                                                ? '#047857'
+                                                                : call.decision_summary.health_score >= 50
+                                                                ? '#b45309'
+                                                                : '#b91c1c',
+                                                    }}
+                                                >
+                                                    {call.decision_summary.health_score}/100
+                                                </span>
+                                                {call.decision_summary.sentiment?.label && (
+                                                    <span style={{ fontSize: '0.76rem', color: '#475569', fontWeight: 600 }}>
+                                                        {call.decision_summary.sentiment.label}
+                                                    </span>
+                                                )}
+                                                {call.decision_summary.alerts_count > 0 && (
+                                                    <span
+                                                        title={`${call.decision_summary.alerts_count} התראות`}
+                                                        style={{
+                                                            width: '8px',
+                                                            height: '8px',
+                                                            borderRadius: '50%',
+                                                            backgroundColor: '#ef4444',
+                                                            display: 'inline-block',
+                                                        }}
+                                                    />
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <span style={{ fontSize: '0.82rem', color: '#94a3b8' }}>—</span>
                                         )}
                                     </td>
                                     <td style={styles.tableTd}>
