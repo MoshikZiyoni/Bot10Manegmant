@@ -28,7 +28,7 @@ const UserQuota = ({ onClose }) => {
 
   // Calculate usage percentage
   const getUsagePercentage = () => {
-    if (!quota || quota.quota_minutes === 0) return 0;
+    if (!quota || quota.is_unlimited || !quota.quota_minutes) return 0;
     return Math.min((quota.used_minutes / quota.quota_minutes) * 100, 100);
   };
 
@@ -41,9 +41,18 @@ const UserQuota = ({ onClose }) => {
         {quota ? (
           <div className="quota-details">
             <p className="quota-item"><b>Caller ID:</b> {quota.caller_id}</p>
-            <p className="quota-item"><b>Quota Minutes:</b> <span className="quota-value">{roundToTwo(quota.quota_minutes)}</span></p>
+            <p className="quota-item">
+              <b>Quota Minutes:</b>{' '}
+              <span className="quota-value">{quota.is_unlimited ? 'Unlimited' : roundToTwo(quota.quota_minutes)}</span>
+            </p>
             <p className="quota-item"><b>Used Minutes:</b> <span className="quota-value">{roundToTwo(quota.used_minutes)}</span></p>
-            <p className="quota-item"><b>Remaining Minutes:</b> <span className="quota-value quota-remaining">{roundToTwo(quota.remaining_minutes)}</span></p>
+            <p className="quota-item">
+              <b>Remaining Minutes:</b>{' '}
+              <span className="quota-value quota-remaining">{quota.is_unlimited ? 'Unlimited' : roundToTwo(quota.remaining_minutes)}</span>
+            </p>
+            {quota.reset_monthly && (
+              <p className="quota-item"><b>Auto-Reset:</b> <span className="quota-status active">1st of every calendar month</span></p>
+            )}
             <p className="quota-item"><b>Expired:</b> <span className={`quota-status ${quota.expired ? 'expired' : 'active'}`}>{quota.expired ? 'Yes' : 'No'}</span></p>
             <p className="quota-item"><b>Start Date:</b> {quota.start_date}</p>
             
@@ -56,13 +65,15 @@ const UserQuota = ({ onClose }) => {
                   style={{ width: `${getUsagePercentage()}%` }}
                 >
                   <span className="progress-text">
-                    {roundToTwo(getUsagePercentage())}%
+                    {quota.is_unlimited ? 'Unlimited' : `${roundToTwo(getUsagePercentage())}%`}
                   </span>
                 </div>
               </div>
               <div className="usage-details">
                 <span className="usage-text">
-                  {roundToTwo(quota.used_minutes)} / {roundToTwo(quota.quota_minutes)} minutes
+                  {quota.is_unlimited
+                    ? `${roundToTwo(quota.used_minutes)} minutes used (Unlimited)`
+                    : `${roundToTwo(quota.used_minutes)} / ${roundToTwo(quota.quota_minutes)} minutes`}
                 </span>
               </div>
             </div>

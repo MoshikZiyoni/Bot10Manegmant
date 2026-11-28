@@ -7,7 +7,7 @@ const UserCreditManager = () => {
     const [loading, setLoading] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [editingId, setEditingId] = useState(null);
-    const [editForm, setEditForm] = useState({ quota: 0, max_concurrent_calls: 3, excel_batch_size: 2 });
+    const [editForm, setEditForm] = useState({ quota: 0, max_concurrent_calls: 3, excel_batch_size: 2, is_unlimited: false, reset_monthly: false });
 
     useEffect(() => {
         fetchUsers();
@@ -31,6 +31,8 @@ const UserCreditManager = () => {
             quota: user.quota,
             max_concurrent_calls: user.max_concurrent_calls ?? 3,
             excel_batch_size: user.excel_batch_size ?? 2,
+            is_unlimited: Boolean(user.is_unlimited),
+            reset_monthly: Boolean(user.reset_monthly),
         });
     };
 
@@ -38,21 +40,25 @@ const UserCreditManager = () => {
         const quotaVal = Number(editForm.quota);
         const concurrentVal = Math.max(1, parseInt(editForm.max_concurrent_calls, 10) || 1);
         const batchVal = Math.max(1, parseInt(editForm.excel_batch_size, 10) || 1);
-        if (Number.isNaN(quotaVal) || quotaVal < 0) {
+        if (!editForm.is_unlimited && (Number.isNaN(quotaVal) || quotaVal < 0)) {
             alert("Please enter a valid non-negative quota.");
             return;
         }
         try {
             await callsApi.updateUserQuota(userId, {
-                quota_minutes: quotaVal,
+                quota_minutes: Number.isNaN(quotaVal) ? 0 : quotaVal,
                 max_concurrent_calls: concurrentVal,
                 excel_batch_size: batchVal,
+                is_unlimited: Boolean(editForm.is_unlimited),
+                reset_monthly: Boolean(editForm.reset_monthly),
             });
             setUsers(prev => prev.map(u => u.id === userId ? {
                 ...u,
-                quota: quotaVal,
+                quota: Number.isNaN(quotaVal) ? u.quota : quotaVal,
                 max_concurrent_calls: concurrentVal,
                 excel_batch_size: batchVal,
+                is_unlimited: Boolean(editForm.is_unlimited),
+                reset_monthly: Boolean(editForm.reset_monthly),
             } : u));
             setEditingId(null);
         } catch (error) {
@@ -106,6 +112,7 @@ const UserCreditManager = () => {
                         <th style={styles.th}>User / Client</th>
                         <th style={styles.th}>Used Minutes</th>
                         <th style={styles.th}>Quota Limit</th>
+                        <th style={styles.th}>Monthly Reset</th>
                         <th style={styles.th}>Max Concurrent Calls</th>
                         <th style={styles.th}>Excel Batch Size</th>
                         <th style={styles.th}>Status</th>
@@ -122,15 +129,50 @@ const UserCreditManager = () => {
                             <td style={styles.td}>{user.used_minutes.toFixed(1)}</td>
                             <td style={styles.td}>
                                 {editingId === user.id ? (
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        value={editForm.quota}
-                                        onChange={(e) => setEditForm({ ...editForm, quota: parseFloat(e.target.value) })}
-                                        style={styles.input}
-                                    />
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            disabled={editForm.is_unlimited}
+                                            value={editForm.quota}
+                                            onChange={(e) => setEditForm({ ...editForm, quota: parseFloat(e.target.value) })}
+                                            style={{ ...styles.input, opacity: editForm.is_unlimited ? 0.5 : 1 }}
+                                        />
+                                        <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', cursor: 'pointer' }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={Boolean(editForm.is_unlimited)}
+                                                onChange={(e) => setEditForm({ ...editForm, is_unlimited: e.target.checked })}
+                                            />
+                                            Unlimited
+                                        </label>
+                                    </div>
+                                ) : user.is_unlimited ? (
+                                    <span style={{ padding: '2px 8px', borderRadius: '12px', fontSize: '0.8rem', fontWeight: '600', backgroundColor: '#dbeafe', color: '#1e40af' }}>
+                                        UNLIMITED
+                                    </span>
                                 ) : (
                                     <span>{user.quota}</span>
+                                )}
+                            </td>
+                            <td style={styles.td}>
+                                {editingId === user.id ? (
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', cursor: 'pointer' }}>
+                                        <input
+                                            type="checkbox"
+                                            checked={Boolean(editForm.reset_monthly)}
+                                            onChange={(e) => setEditForm({ ...editForm, reset_monthly: e.target.checked })}
+                                        />
+                                        Reset 1st of month
+                                    </label>
+                                ) : user.reset_monthly ? (
+                                    <span style={{ padding: '2px 8px', borderRadius: '12px', fontSize: '0.8rem', fontWeight: '600', backgroundColor: '#dcfce7', color: '#166534' }}>
+                                        Calendar Month
+                                    </span>
+                                ) : (
+                                    <span style={{ padding: '2px 8px', borderRadius: '12px', fontSize: '0.8rem', fontWeight: '600', backgroundColor: '#f3f4f6', color: '#4b5563' }}>
+                                        {user.is_unlimited ? '—' : 'Fixed 30d'}
+                                    </span>
                                 )}
                             </td>
                             <td style={styles.td}>
