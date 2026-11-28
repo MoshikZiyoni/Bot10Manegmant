@@ -81,10 +81,11 @@ export const callsApi = {
     }
   },
 
-  updateUserQuota: async (userId, newQuota) => {
-    const response = await api.post(`/api/admin/users/${userId}/quota/`, {
-      quota_minutes: newQuota
-    });
+  updateUserQuota: async (userId, payload) => {
+    const body = typeof payload === 'object' && payload !== null
+      ? payload
+      : { quota_minutes: payload };
+    const response = await api.post(`/api/admin/users/${userId}/quota/`, body);
     return response.data;
   },
 

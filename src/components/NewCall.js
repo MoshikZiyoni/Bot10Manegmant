@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useEffect } from 'react';
 import { Phone, Upload, FileText, Eye, EyeOff, RefreshCcw, Loader2, CheckCircle, AlertTriangle, XCircle, ChevronLeft, ChevronRight, Send, User, PhoneOutgoing, UserSquareIcon, ReceiptText } from 'lucide-react';
 import axios from 'axios';
 import { useAuth0 } from '@auth0/auth0-react';
@@ -32,7 +32,18 @@ const NewCall = () => {
     const [bulkPrompt, setBulkPrompt] = useState('');
     const [showPreview, setShowPreview] = useState(true);
     const [currentPage, setCurrentPage] = useState(1);
+    const [bulkJob, setBulkJob] = useState(null);
     const fileInputRef = useRef(null);
+    const pollTimerRef = useRef(null);
+
+    const stopPolling = () => {
+        if (pollTimerRef.current) {
+            clearInterval(pollTimerRef.current);
+            pollTimerRef.current = null;
+        }
+    };
+
+    useEffect(() => () => stopPolling(), []);
 
     // --- CONSTANTS ---
     const ROWS_PER_PAGE = 15;
@@ -68,7 +79,13 @@ const NewCall = () => {
                 gender: gender || undefined,
             };
             const response = await axios.post(`${baseURL}/outbound-call/`, payload);
-            setCallStatus({ type: 'success', message: `Call initiated successfully! SID: ${response.data.call_sid}` });
+            const sid = response.data.call_sid || response.data.call_control_id;
+            if (!sid) {
+                setCallStatus({ type: 'error', message: 'Call was requested, but no Call SID was returned by the server.' });
+                return;
+            }
+            const callIdSuffix = response.data.call_id ? ` (Call #${response.data.call_id})` : '';
+            setCallStatus({ type: 'success', message: `Call initiated successfully! SID: ${sid}${callIdSuffix}` });
             setPhoneNumber('');
             setUserName('');
             setPrompt('');
@@ -160,18 +177,34 @@ const NewCall = () => {
         setUploadStatus(null);
         setError(null);
         const formData = new FormData();
-        formData.append('file', file, 'email');
+        formData.append('file', file, file.name);
         formData.append('email', user?.email);
         if (bulkGender) formData.append('gender', bulkGender);
         if (bulkPrompt) formData.append('prompt', bulkPrompt);
         try {
+            stopPolling();
+            setBulkJob(null);
             const response = await axios.post(`${baseURL}/bulk-calls/`, formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
+            const jobId = response.data.job_id;
             setUploadStatus({
                 type: 'success',
-                message: `File uploaded! Job ID: ${response.data.job_id}. Total calls: ${response.data.total_calls}.`
+                message: `File uploaded! Job ID: ${jobId}. Total calls: ${response.data.total_calls} (Batch size: ${response.data.batch_size}, Max concurrent: ${response.data.max_concurrent_calls}).`
             });
+            const fetchJobStatus = async () => {
+                try {
+                    const statusResp = await axios.get(`${baseURL}/api/bulk-calls/${jobId}/status/`);
+                    setBulkJob(statusResp.data);
+                    if (statusResp.data?.status === 'completed') {
+                        stopPolling();
+                    }
+                } catch (pollErr) {
+                    console.error('Failed to poll bulk job status:', pollErr);
+                }
+            };
+            fetchJobStatus();
+            pollTimerRef.current = setInterval(fetchJobStatus, 2500);
         } catch (err) {
             const errorMessage = err.response?.data?.message || err.response?.data?.error || 'Failed to send file data.';
             if (
@@ -189,6 +222,8 @@ const NewCall = () => {
      * Resets the file upload section state.
      */
     const handleReset = () => {
+        stopPolling();
+        setBulkJob(null);
         setFile(null);
         setFileData(null);
         setIsParsing(false);
@@ -457,6 +492,48 @@ const NewCall = () => {
                         </button>
                     )}
                     {uploadStatus && <StatusMessage type={uploadStatus.type} message={uploadStatus.message} />}
+                    {bulkJob && (
+                        <div style={styles.previewContainer}>
+                            <div style={styles.previewHeader}>
+                                <div>
+                                    <p style={styles.fileName}>
+                                        Bulk Campaign Status ({bulkJob.status === 'completed' ? 'Completed' : 'Running'})
+                                    </p>
+                                    <p style={styles.fileMeta}>
+                                        Batch: {bulkJob.batch_size} &bull; Max Concurrent: {bulkJob.max_concurrent_calls} &bull; Initiated: {bulkJob.initiated_count}/{bulkJob.total_calls} &bull; Active: {bulkJob.active_count} &bull; Completed: {bulkJob.completed_count} &bull; Failed: {bulkJob.failed_count}
+                                    </p>
+                                </div>
+                            </div>
+                            <div style={styles.tableWrapper}>
+                                <table style={styles.table}>
+                                    <thead style={styles.tableHead}>
+                                        <tr>
+                                            <th style={styles.tableTh}>#</th>
+                                            <th style={styles.tableTh}>Name</th>
+                                            <th style={styles.tableTh}>Phone</th>
+                                            <th style={styles.tableTh}>SID</th>
+                                            <th style={styles.tableTh}>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {(bulkJob.calls || []).map((item) => (
+                                            <tr key={item.index} style={styles.tableRow}>
+                                                <td style={styles.tableTdIndex}>{item.index}</td>
+                                                <td style={styles.tableTd}>{item.name || '–'}</td>
+                                                <td style={styles.tableTd}>{item.phone}</td>
+                                                <td style={{ ...styles.tableTd, maxWidth: '280px', fontFamily: 'monospace', fontSize: '0.8rem' }}>
+                                                    {item.call_sid || 'Waiting...'}
+                                                </td>
+                                                <td style={styles.tableTd}>
+                                                    {item.status}{item.error ? ` (${item.error})` : ''}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </main>
         </div>

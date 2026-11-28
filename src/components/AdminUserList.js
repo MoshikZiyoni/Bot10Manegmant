@@ -7,7 +7,7 @@ const UserCreditManager = () => {
     const [loading, setLoading] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [editingId, setEditingId] = useState(null);
-    const [editForm, setEditForm] = useState({ quota: 0 });
+    const [editForm, setEditForm] = useState({ quota: 0, max_concurrent_calls: 3, excel_batch_size: 2 });
 
     useEffect(() => {
         fetchUsers();
@@ -27,16 +27,36 @@ const UserCreditManager = () => {
 
     const handleEditClick = (user) => {
         setEditingId(user.id);
-        setEditForm({ quota: user.quota });
+        setEditForm({
+            quota: user.quota,
+            max_concurrent_calls: user.max_concurrent_calls ?? 3,
+            excel_batch_size: user.excel_batch_size ?? 2,
+        });
     };
 
     const handleSave = async (userId) => {
+        const quotaVal = Number(editForm.quota);
+        const concurrentVal = Math.max(1, parseInt(editForm.max_concurrent_calls, 10) || 1);
+        const batchVal = Math.max(1, parseInt(editForm.excel_batch_size, 10) || 1);
+        if (Number.isNaN(quotaVal) || quotaVal < 0) {
+            alert("Please enter a valid non-negative quota.");
+            return;
+        }
         try {
-            await callsApi.updateUserQuota(userId, editForm.quota);
-            setUsers(prev => prev.map(u => u.id === userId ? { ...u, quota: editForm.quota } : u));
+            await callsApi.updateUserQuota(userId, {
+                quota_minutes: quotaVal,
+                max_concurrent_calls: concurrentVal,
+                excel_batch_size: batchVal,
+            });
+            setUsers(prev => prev.map(u => u.id === userId ? {
+                ...u,
+                quota: quotaVal,
+                max_concurrent_calls: concurrentVal,
+                excel_batch_size: batchVal,
+            } : u));
             setEditingId(null);
         } catch (error) {
-            alert("Failed to update quota");
+            alert("Failed to update user settings");
         }
     };
 
@@ -86,6 +106,8 @@ const UserCreditManager = () => {
                         <th style={styles.th}>User / Client</th>
                         <th style={styles.th}>Used Minutes</th>
                         <th style={styles.th}>Quota Limit</th>
+                        <th style={styles.th}>Max Concurrent Calls</th>
+                        <th style={styles.th}>Excel Batch Size</th>
                         <th style={styles.th}>Status</th>
                         <th style={styles.th}>Actions</th>
                     </tr>
@@ -102,12 +124,39 @@ const UserCreditManager = () => {
                                 {editingId === user.id ? (
                                     <input
                                         type="number"
+                                        min="0"
                                         value={editForm.quota}
                                         onChange={(e) => setEditForm({ ...editForm, quota: parseFloat(e.target.value) })}
                                         style={styles.input}
                                     />
                                 ) : (
                                     <span>{user.quota}</span>
+                                )}
+                            </td>
+                            <td style={styles.td}>
+                                {editingId === user.id ? (
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        value={editForm.max_concurrent_calls}
+                                        onChange={(e) => setEditForm({ ...editForm, max_concurrent_calls: parseInt(e.target.value, 10) || 1 })}
+                                        style={styles.input}
+                                    />
+                                ) : (
+                                    <span>{user.max_concurrent_calls ?? 3}</span>
+                                )}
+                            </td>
+                            <td style={styles.td}>
+                                {editingId === user.id ? (
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        value={editForm.excel_batch_size}
+                                        onChange={(e) => setEditForm({ ...editForm, excel_batch_size: parseInt(e.target.value, 10) || 1 })}
+                                        style={styles.input}
+                                    />
+                                ) : (
+                                    <span>{user.excel_batch_size ?? 2}</span>
                                 )}
                             </td>
                             <td style={styles.td}>
