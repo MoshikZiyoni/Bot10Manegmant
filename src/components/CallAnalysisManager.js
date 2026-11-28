@@ -815,7 +815,7 @@ const CallAnalysisManager = () => {
 
             {testResult.decision && (
               testResult.decision.ok ? (
-                <CallIntelligenceCard data={testResult.decision.analysis} />
+                <CallIntelligenceCard data={testResult.decision.analysis} showTechnicalMeta />
               ) : (
                 <div style={{ padding: '12px', borderRadius: '10px', background: '#fef2f2', color: '#b91c1c', fontWeight: 600 }}>
                   שגיאה ב-Google Decision: {testResult.decision.error}

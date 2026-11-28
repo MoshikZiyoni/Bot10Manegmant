@@ -502,7 +502,7 @@ const CallList = () => {
                         <tbody>{calls.map(call => {
                             const isLastSelected = String(call.id) === String(lastSelectedCallId);
                             const isViewed = viewedCallIds.includes(String(call.id));
-                            const r2AudioUrl = call.recording_url || (call.call_sid ? `https://pub-41c4983bb0df4ea290ddc778bb8d8081.r2.dev/recording_${String(call.call_sid).replace(/[:/\\]/g, '_')}.mp3` : null);
+                            const audioSrc = (call.has_recording || call.recording_url) ? `${baseURL}/api/calls/${call.id}/audio/` : null;
                             return (
                                 <tr 
                                     key={call.id} 
@@ -571,11 +571,12 @@ const CallList = () => {
                                         color: isViewed ? '#7f8c8d' : 'inherit'
                                     }}>{call.formatted_created_at}</td>
                                     <td style={styles.tableTd}>
-                                        {r2AudioUrl ? (
+                                        {audioSrc ? (
                                             <audio
                                                 controls
+                                                controlsList="nodownload"
                                                 preload="none"
-                                                src={r2AudioUrl}
+                                                src={audioSrc}
                                                 style={{ height: '32px', maxWidth: '210px', borderRadius: '20px' }}
                                             />
                                         ) : (

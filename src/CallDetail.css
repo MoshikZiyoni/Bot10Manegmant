@@ -710,3 +710,41 @@
     height: 100%;
   }
 }
+
+/* Word-by-word karaoke sync highlighting */
+.transcript-word {
+  display: inline;
+  padding: 1px 3px;
+  margin: 0 -1px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.transcript-word:hover {
+  background-color: rgba(2, 132, 199, 0.14);
+  color: #0369a1;
+}
+
+.transcript-word.is-current-word {
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+  color: #ffffff !important;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+
+.transcript-word.is-spoken-word {
+  color: #0f172a;
+  background-color: rgba(2, 132, 199, 0.08);
+}
+
+.transcript-word.is-upcoming-word {
+  color: #64748b;
+}
+
+.transcript-word.is-alert-word {
+  color: #dc2626;
+  font-weight: 700;
+}

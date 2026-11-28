@@ -42,7 +42,7 @@ const INPUT_MODE_LABELS = {
   transcript_fallback: 'תמלול (גיבוי)',
 };
 
-const CallIntelligenceCard = ({ data, compact = false }) => {
+const CallIntelligenceCard = ({ data, compact = false, showTechnicalMeta = false }) => {
   if (!data || typeof data !== 'object' || data.health_score === undefined) {
     return null;
   }
@@ -326,52 +326,54 @@ const CallIntelligenceCard = ({ data, compact = false }) => {
         ))}
       </div>
 
-      {/* Meta Footer */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '8px',
-          paddingTop: '8px',
-          borderTop: '1px solid #f1f5f9',
-          fontSize: '0.76rem',
-          color: '#64748b',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            <Cpu size={13} /> {meta.model || 'gemini-decision-1'}
-          </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            <TrendingUp size={13} /> {INPUT_MODE_LABELS[meta.input_mode] || meta.input_mode || 'אוטומטי'}
-          </span>
-          {meta.latency_sec !== undefined && (
+      {/* Meta Footer (Admin/Technical view only) */}
+      {showTechnicalMeta && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '8px',
+            paddingTop: '8px',
+            borderTop: '1px solid #f1f5f9',
+            fontSize: '0.76rem',
+            color: '#64748b',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <Clock size={13} /> {meta.latency_sec}s
+              <Cpu size={13} /> {meta.model || 'gemini-decision-1'}
             </span>
-          )}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <TrendingUp size={13} /> {INPUT_MODE_LABELS[meta.input_mode] || meta.input_mode || 'אוטומטי'}
+            </span>
+            {meta.latency_sec !== undefined && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <Clock size={13} /> {meta.latency_sec}s
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            {meta.input_tokens !== undefined && (
+              <span>
+                {meta.input_tokens.toLocaleString()} טוקנים
+                {meta.audio_tokens > 0 ? ` (${meta.audio_tokens.toLocaleString()} אודיו)` : ''}
+              </span>
+            )}
+            {meta.cost_usd !== undefined && (
+              <span style={{ fontWeight: 600, color: '#047857' }}>
+                עלות: ${Number(meta.cost_usd).toFixed(5)}
+              </span>
+            )}
+            {alerts.length === 0 && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#10b981', fontWeight: 600 }}>
+                <CheckCircle2 size={13} /> תקין
+              </span>
+            )}
+          </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {meta.input_tokens !== undefined && (
-            <span>
-              {meta.input_tokens.toLocaleString()} טוקנים
-              {meta.audio_tokens > 0 ? ` (${meta.audio_tokens.toLocaleString()} אודיו)` : ''}
-            </span>
-          )}
-          {meta.cost_usd !== undefined && (
-            <span style={{ fontWeight: 600, color: '#047857' }}>
-              עלות: ${Number(meta.cost_usd).toFixed(5)}
-            </span>
-          )}
-          {alerts.length === 0 && (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#10b981', fontWeight: 600 }}>
-              <CheckCircle2 size={13} /> תקין
-            </span>
-          )}
-        </div>
-      </div>
+      )}
     </div>
   );
 };

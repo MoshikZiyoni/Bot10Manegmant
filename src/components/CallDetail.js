@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   PhoneIncoming,
@@ -8,20 +8,24 @@ import {
   ArrowLeft,
   User,
   BotMessageSquare,
-  XCircle,       // Import XCircle for 'לא'
-  CheckCircle,   // Import CheckCircle for 'כן'
+  XCircle,
+  CheckCircle,
   Volume2,
-  ExternalLink,
   Play,
   ArrowDown,
   Sparkles,
-  RefreshCw,
-  Loader2
+  Type
 } from 'lucide-react';
 import axios from 'axios';
-import { callsApi } from './APIcalls';
 import CallIntelligenceCard from './CallIntelligenceCard';
 import '../CallDetail.css';
+
+const formatSecToMMSS = (sec) => {
+  const safe = Math.max(0, Number(sec) || 0);
+  const m = Math.floor(safe / 60);
+  const s = Math.floor(safe % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+};
 
 function CallDetail() {
   const { id } = useParams();
@@ -30,12 +34,13 @@ function CallDetail() {
   const [error, setError] = useState(null);
   const baseURL = process.env.REACT_APP_API_URL || '';
 
-  // Audio Playback & Auto-Scroll States
+  // Audio Playback, Auto-Scroll & Word-by-Word Sync States
   const [isPlaying, setIsPlaying] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
+  const [wordSyncEnabled, setWordSyncEnabled] = useState(true);
   const [activeTurnIndex, setActiveTurnIndex] = useState(-1);
-  const [analyzingMode, setAnalyzingMode] = useState(null);
-  const [analyzeError, setAnalyzeError] = useState(null);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(0);
 
   const audioRef = useRef(null);
   const timelineRef = useRef(null);
@@ -47,8 +52,8 @@ function CallDetail() {
         const response = await axios.get(`${baseURL}/api/calls/${id}/`);
         setCall(response.data);
         setLoading(false);
-      } catch (error) {
-        console.error('Error fetching call details:', error);
+      } catch (err) {
+        console.error('Error fetching call details:', err);
         setError('Failed to load call details. Please try again later.');
         setLoading(false);
       }
@@ -73,17 +78,30 @@ function CallDetail() {
     }
   }, [id]);
 
-  // Memoized & normalized conversation turns with robust offset calculation
+  // Smooth 60fps time tracking while audio is playing for word-by-word highlighting
+  useEffect(() => {
+    if (!isPlaying) return;
+    let rafId;
+    const tick = () => {
+      if (audioRef.current) {
+        setCurrentTime(audioRef.current.currentTime || 0);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [isPlaying]);
+
+  // Memoized & normalized conversation turns with per-word timing calculation
   const turns = useMemo(() => {
     if (!call?.conversation || !Array.isArray(call.conversation)) return [];
     let firstBaseSec = null;
 
-    // Filter out turns with empty text
     const validTurns = call.conversation.filter(
       t => t && typeof t.text === 'string' && t.text.trim().length > 0
     );
 
-    return validTurns.map((turn) => {
+    const normalized = validTurns.map((turn) => {
       let offset = null;
       if (typeof turn.offset_sec === 'number') {
         offset = turn.offset_sec;
@@ -111,17 +129,64 @@ function CallDetail() {
       }
       if (offset === null || isNaN(offset)) offset = 0;
 
-      const mins = Math.floor(offset / 60);
-      const secs = Math.floor(offset % 60);
-      const displayOffset = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-
       return {
         ...turn,
         offset_sec: offset,
-        display_offset: turn.display_offset || displayOffset
+        display_offset: turn.display_offset || formatSecToMMSS(offset),
       };
     });
-  }, [call?.conversation]);
+
+    // Compute per-word timestamps for every turn
+    const fallbackTotalDuration = audioDuration || Number(call?.total_duration) || 0;
+    return normalized.map((turn, idx) => {
+      const startSec = turn.offset_sec;
+      const nextTurn = normalized[idx + 1];
+      const estimatedSpeechSec = Math.max(1.2, turn.text.trim().length / 13.5);
+
+      let endSec;
+      if (nextTurn) {
+        const gap = Math.max(0.4, nextTurn.offset_sec - startSec);
+        endSec = startSec + Math.min(gap, estimatedSpeechSec);
+      } else if (fallbackTotalDuration > startSec) {
+        endSec = Math.min(fallbackTotalDuration, startSec + estimatedSpeechSec);
+      } else {
+        endSec = startSec + estimatedSpeechSec;
+      }
+
+      let wordTimings;
+      if (Array.isArray(turn.words) && turn.words.length > 0) {
+        wordTimings = turn.words.map((w) => ({
+          text: String(w.word ?? w.text ?? ''),
+          start: Number(w.start ?? startSec),
+          end: Number(w.end ?? endSec),
+        }));
+      } else {
+        const rawWords = turn.text.trim().split(/\s+/).filter(Boolean);
+        const weights = rawWords.map((w) => {
+          const cleanLen = w.replace(/[.,!?;:"'()\-]/g, '').length;
+          const punctPause = /[.,!?]$/.test(w) ? 2.5 : 0;
+          return Math.max(1, cleanLen) + punctPause;
+        });
+        const totalWeight = weights.reduce((acc, val) => acc + val, 0) || 1;
+        const span = Math.max(0.4, endSec - startSec);
+
+        let cursor = startSec;
+        wordTimings = rawWords.map((wordText, wIdx) => {
+          const slice = (weights[wIdx] / totalWeight) * span;
+          const wStart = cursor;
+          const wEnd = cursor + slice;
+          cursor = wEnd;
+          return { text: wordText, start: wStart, end: wEnd };
+        });
+      }
+
+      return {
+        ...turn,
+        end_sec: endSec,
+        wordTimings,
+      };
+    });
+  }, [call?.conversation, call?.total_duration, audioDuration]);
 
   // Auto-scroll to active turn when it changes and autoScroll is enabled
   useEffect(() => {
@@ -132,22 +197,21 @@ function CallDetail() {
     }
   }, [activeTurnIndex, autoScroll]);
 
-  // Jump to specific timestamp and start playback
-  const handleSeekToTurn = (offset, index) => {
+  // Jump to specific timestamp (turn or exact word) and start playback
+  const handleSeekToTurn = useCallback((offset, index) => {
     if (!audioRef.current) return;
-    const safeOffset = Math.max(0, offset || 0);
+    const safeOffset = Math.max(0, Number(offset) || 0);
     audioRef.current.currentTime = safeOffset;
+    setCurrentTime(safeOffset);
     audioRef.current.play().catch(e => console.warn('Audio play error:', e));
     setActiveTurnIndex(index);
     if (autoScroll && turnRefs.current[index]) {
       turnRefs.current[index].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-  };
+  }, [autoScroll]);
 
-  // Handler for audio timeupdate
-  const handleTimeUpdate = (e) => {
-    const time = e.target.currentTime;
-
+  const syncActiveTurnFromTime = useCallback((time) => {
+    setCurrentTime(time);
     let curIdx = -1;
     for (let i = 0; i < turns.length; i++) {
       if (time >= turns[i].offset_sec) {
@@ -156,27 +220,13 @@ function CallDetail() {
         break;
       }
     }
-
     if (curIdx !== activeTurnIndex) {
       setActiveTurnIndex(curIdx);
     }
-  };
+  }, [turns, activeTurnIndex]);
 
-  const handleAnalyzeCall = async (mode) => {
-    setAnalyzingMode(mode);
-    setAnalyzeError(null);
-    try {
-      const res = await callsApi.analyzeCall(id, mode);
-      setCall((prev) => ({
-        ...prev,
-        ...(res.summary !== undefined ? { summary: res.summary } : {}),
-        ...(res.decision_analysis !== undefined ? { decision_analysis: res.decision_analysis } : {}),
-      }));
-    } catch (err) {
-      setAnalyzeError(err?.response?.data?.error || 'שגיאה בהרצת הניתוח.');
-    } finally {
-      setAnalyzingMode(null);
-    }
+  const handleTimeUpdate = (e) => {
+    syncActiveTurnFromTime(e.target.currentTime);
   };
 
   if (loading) {
@@ -191,17 +241,14 @@ function CallDetail() {
     return <div className="not-found">Call not found</div>;
   }
 
-
-
-  // Function to determine which icon to show
   const renderSummaryIcon = (summaryText) => {
     if (typeof summaryText !== 'string' || summaryText.trim() === '') {
       return null;
     }
 
     const lowerCaseSummary = summaryText.toLowerCase();
-    const hasNo = lowerCaseSummary.includes("לא");
-    const hasYes = lowerCaseSummary.includes("כן");
+    const hasNo = lowerCaseSummary.includes('לא');
+    const hasYes = lowerCaseSummary.includes('כן');
 
     return (
       <div className="summary-icons">
@@ -215,16 +262,50 @@ function CallDetail() {
     );
   };
 
-  // Function to highlight specific text
-  const highlightText = (text) => {
-    if (!text) return text;
-    const parts = text.split(/(נבדוק את זה)/g);
-    return parts.map((part, index) =>
-      part === "נבדוק את זה" ?
-        <span key={index} style={{ color: 'red', fontWeight: 'bold' }}>{part}</span> :
-        part
-    );
+  // Render turn words with live karaoke highlight + click-to-seek per word
+  const renderTurnWords = (turn, turnIndex) => {
+    const isTurnActive = activeTurnIndex === turnIndex;
+    const words = turn.wordTimings || [];
+    if (words.length === 0) return turn.text;
+
+    return words.map((w, wIdx) => {
+      const clean = w.text.replace(/[.,!?;:"'()\-]/g, '');
+      const isAlertWord = clean === 'נבדוק' || clean === 'את' || clean === 'זה';
+      const showAlert = isAlertWord && turn.text.includes('נבדוק את זה');
+
+      let wordStateClass = '';
+      if (wordSyncEnabled && isTurnActive) {
+        if (currentTime >= w.start && currentTime < w.end) {
+          wordStateClass = 'is-current-word';
+        } else if (currentTime >= w.end) {
+          wordStateClass = 'is-spoken-word';
+        } else {
+          wordStateClass = 'is-upcoming-word';
+        }
+      }
+
+      return (
+        <span key={wIdx}>
+          <span
+            className={`transcript-word ${wordStateClass} ${showAlert ? 'is-alert-word' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleSeekToTurn(w.start, turnIndex);
+            }}
+            title={`שנייה ${formatSecToMMSS(w.start)} (${w.start.toFixed(1)}s) — לחץ להשמעה`}
+          >
+            {w.text}
+          </span>
+          {wIdx < words.length - 1 ? ' ' : ''}
+        </span>
+      );
+    });
   };
+
+  // Always route audio through backend proxy so R2 storage URL is never exposed
+  const proxiedAudioUrl = (call.has_recording || call.recording_url)
+    ? `${baseURL}/api/calls/${call.id}/audio/`
+    : null;
 
   return (
     <div className="call-detail-container">
@@ -282,70 +363,38 @@ function CallDetail() {
         </div>
       </div>
 
-      {(() => {
-        const r2AudioUrl = call.recording_url || (call.call_sid ? `https://pub-41c4983bb0df4ea290ddc778bb8d8081.r2.dev/recording_${String(call.call_sid).replace(/[:/\\]/g, '_')}.mp3` : null);
-        return (
-          <div className="call-summary-container" style={{ marginBottom: '1.5rem' }}>
-            <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Volume2 size={20} color="#1c7d95" />
-              Record
-            </h3>
-            <div className="call-summary-content">
-              {r2AudioUrl ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <audio
-                    ref={audioRef}
-                    controls
-                    src={r2AudioUrl}
-                    onTimeUpdate={handleTimeUpdate}
-                    onPlay={() => setIsPlaying(true)}
-                    onPause={() => setIsPlaying(false)}
-                    onEnded={() => {
-                      setIsPlaying(false);
-                      setActiveTurnIndex(-1);
-                    }}
-                    style={{ width: '100%', height: '44px', borderRadius: '8px' }}
-                  />
-                  <div className="record-link-wrapper">
-                    <strong>Direct Link:</strong>{' '}
-                    <a href={r2AudioUrl} target="_blank" rel="noopener noreferrer" className="record-link-btn">
-                      <ExternalLink size={14} /> Click here
-                    </a>
-                  </div>
-                </div>
-              ) : (
-                <p className="no-summary">No recording URL available for this call.</p>
-              )}
-            </div>
-          </div>
-        );
-      })()}
+      <div className="call-summary-container" style={{ marginBottom: '1.5rem' }}>
+        <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Volume2 size={20} color="#1c7d95" />
+          Record
+        </h3>
+        <div className="call-summary-content">
+          {proxiedAudioUrl ? (
+            <audio
+              ref={audioRef}
+              controls
+              controlsList="nodownload"
+              src={proxiedAudioUrl}
+              onLoadedMetadata={(e) => setAudioDuration(e.target.duration || 0)}
+              onTimeUpdate={handleTimeUpdate}
+              onSeeked={(e) => syncActiveTurnFromTime(e.target.currentTime)}
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
+              onEnded={() => {
+                setIsPlaying(false);
+                setActiveTurnIndex(-1);
+                setCurrentTime(0);
+              }}
+              style={{ width: '100%', height: '44px', borderRadius: '8px' }}
+            />
+          ) : (
+            <p className="no-summary">No recording available for this call.</p>
+          )}
+        </div>
+      </div>
 
       <div className="call-summary-container">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-          <h3 style={{ margin: 0 }}>Summary</h3>
-          <button
-            type="button"
-            onClick={() => handleAnalyzeCall('summary')}
-            disabled={!!analyzingMode}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 12px',
-              borderRadius: '8px',
-              border: '1px solid #cbd5e1',
-              background: '#f8fafc',
-              color: '#0f172a',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            {analyzingMode === 'summary' ? <Loader2 size={14} /> : <RefreshCw size={14} />}
-            הפק סיכום מחדש
-          </button>
-        </div>
+        <h3>Summary</h3>
         <div className="call-summary-content">
           {call.summary && (Array.isArray(call.summary) ? call.summary.length > 0 : String(call.summary).trim() !== '') ? (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
@@ -360,47 +409,15 @@ function CallDetail() {
         </div>
       </div>
 
-      <div className="call-summary-container" style={{ marginTop: '1.5rem', marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '8px' }}>
-          <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+      {call.decision_analysis && (
+        <div className="call-summary-container" style={{ marginTop: '1.5rem', marginBottom: '1.5rem' }}>
+          <h3 style={{ margin: '0 0 0.75rem 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Sparkles size={19} color="#7e22ce" />
-            Google Decision — Call Intelligence
+            ניתוח שיחה חכם
           </h3>
-          <button
-            type="button"
-            onClick={() => handleAnalyzeCall('decision')}
-            disabled={!!analyzingMode}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 14px',
-              borderRadius: '8px',
-              border: '1px solid #d8b4fe',
-              background: '#faf5ff',
-              color: '#6b21a8',
-              fontSize: '0.82rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            {analyzingMode === 'decision' ? <Loader2 size={14} /> : <Sparkles size={14} />}
-            {call.decision_analysis ? 'נתח מחדש' : 'נתח עם Google Decision'}
-          </button>
-        </div>
-        {analyzeError && (
-          <div style={{ color: '#b91c1c', fontSize: '0.85rem', marginBottom: '8px', fontWeight: 600 }}>
-            {analyzeError}
-          </div>
-        )}
-        {call.decision_analysis ? (
           <CallIntelligenceCard data={call.decision_analysis} />
-        ) : (
-          <div className="call-summary-content" dir="rtl" style={{ textAlign: 'right', color: '#64748b' }}>
-            השיחה עדיין לא נותחה עם Google Decision. לחץ על &quot;נתח עם Google Decision&quot; להפקת סנטימנט, זיהוי כעס וציון איכות שיחה.
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="conversation-container">
         <div className="conversation-header-row">
@@ -411,7 +428,20 @@ function CallDetail() {
             </span>
           </div>
 
-          <div className="conversation-controls">
+          <div className="conversation-controls" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={`auto-scroll-btn ${wordSyncEnabled ? 'active' : ''}`}
+              onClick={() => setWordSyncEnabled(prev => !prev)}
+              title="סמן כל מילה שנאמרת בזמן אמת בהקלטה"
+            >
+              <Type size={15} />
+              <span>מעקב מילה במילה: <strong>{wordSyncEnabled ? 'פעיל' : 'מבוטל'}</strong></span>
+              <span className={`toggle-pill ${wordSyncEnabled ? 'on' : 'off'}`}>
+                <span className="toggle-dot" />
+              </span>
+            </button>
+
             <button
               type="button"
               className={`auto-scroll-btn ${autoScroll ? 'active' : ''}`}
@@ -446,7 +476,7 @@ function CallDetail() {
                   <strong>{turn.is_ai ? 'AI' : 'User'}</strong>
                 </div>
                 <div className="turn-content-bubble">
-                  <p dir="rtl">{highlightText(turn.text)}</p>
+                  <p dir="rtl">{renderTurnWords(turn, index)}</p>
                   <div className="turn-footer">
                     <button
                       type="button"
