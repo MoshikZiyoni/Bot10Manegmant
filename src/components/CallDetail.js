@@ -144,7 +144,10 @@ function CallDetail() {
       const estimatedSpeechSec = Math.max(1.2, turn.text.trim().length / 13.5);
 
       let endSec;
-      if (nextTurn) {
+      const explicitEnd = Number(turn.end_sec);
+      if (!isNaN(explicitEnd) && explicitEnd > startSec) {
+        endSec = explicitEnd;
+      } else if (nextTurn) {
         const gap = Math.max(0.4, nextTurn.offset_sec - startSec);
         endSec = startSec + Math.min(gap, estimatedSpeechSec);
       } else if (fallbackTotalDuration > startSec) {
