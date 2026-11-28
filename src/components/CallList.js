@@ -1,11 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 // The user's code uses Link, but in this environment, a standard <a> tag is used for navigation.
 // import { Link } from 'react-router-dom';
-import { PhoneIncoming, PhoneOutgoing, Search, Filter, Download, ChevronDown, Loader2, ArrowUp, ArrowDown } from 'lucide-react'; // Import ArrowUp and ArrowDown
+import { PhoneIncoming, PhoneOutgoing, Search, Filter, Download, ChevronDown, Loader2, ArrowUp, ArrowDown, CalendarClock, Clock, X, AlertTriangle } from 'lucide-react'; // Import ArrowUp and ArrowDown
 import axios from 'axios';
 import { Link } from 'react-router-dom';
+import { followUpApi } from './APIcalls';
+import { useFollowUpFeature } from '../context/FollowUpContext';
+import './FollowUp/FollowUp.css';
 
 const CallList = () => {
+    const { followUpEnabled } = useFollowUpFeature();
     const [calls, setCalls] = useState([]);
     const [loading, setLoading] = useState(true);
     const [page, setPage] = useState(() => {
@@ -60,6 +64,97 @@ const CallList = () => {
 
     const [selectedCalls, setSelectedCalls] = useState([]);
     const [terminating, setTerminating] = useState(false);
+
+    // --- Follow-Up Modal States ---
+    const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
+    const [followUpCall, setFollowUpCall] = useState(null);
+    const [checkingLead, setCheckingLead] = useState(false);
+    const [existingLeadInfo, setExistingLeadInfo] = useState(null);
+    const [scheduleMode, setScheduleMode] = useState('specific');
+    const [targetDate, setTargetDate] = useState('');
+    const [targetTime, setTargetTime] = useState('10:00');
+    const [quickIntervalHours, setQuickIntervalHours] = useState(2);
+    const [savingFollowUp, setSavingFollowUp] = useState(false);
+
+    const openFollowUpModal = async (call) => {
+        setFollowUpCall(call);
+        setExistingLeadInfo(null);
+        setIsFollowUpModalOpen(true);
+        setCheckingLead(true);
+
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        setTargetDate(`${yyyy}-${mm}-${dd}`);
+        setTargetTime('10:00');
+        setScheduleMode('specific');
+
+        try {
+            const data = await followUpApi.checkLeadStatus(call.phone_number);
+            if (data.exists && data.lead) {
+                setExistingLeadInfo(data.lead);
+                if (data.lead.next_attempt_time) {
+                    const ld = new Date(data.lead.next_attempt_time);
+                    setTargetDate(`${ld.getFullYear()}-${String(ld.getMonth() + 1).padStart(2, '0')}-${String(ld.getDate()).padStart(2, '0')}`);
+                    setTargetTime(`${String(ld.getHours()).padStart(2, '0')}:${String(ld.getMinutes()).padStart(2, '0')}`);
+                }
+            }
+        } catch (err) {
+            console.error('Failed to check lead status:', err);
+        } finally {
+            setCheckingLead(false);
+        }
+    };
+
+    const handleSaveFollowUp = async () => {
+        if (!followUpCall) return;
+        setSavingFollowUp(true);
+        try {
+            let nextAttemptIso = null;
+            if (scheduleMode === 'specific') {
+                if (!targetDate || !targetTime) {
+                    alert('אנא בחר תאריך ושעה לתזמון השיחה');
+                    setSavingFollowUp(false);
+                    return;
+                }
+                nextAttemptIso = new Date(`${targetDate}T${targetTime}:00`).toISOString();
+            } else {
+                const now = new Date();
+                now.setHours(now.getHours() + parseFloat(quickIntervalHours));
+                nextAttemptIso = now.toISOString();
+            }
+
+            if (existingLeadInfo) {
+                await followUpApi.updateLead(existingLeadInfo.phone_number, {
+                    next_attempt_time: nextAttemptIso,
+                    status: 'pending',
+                    is_active: true,
+                });
+            } else {
+                await followUpApi.addFollowUp({
+                    phone_number: followUpCall.phone_number,
+                    next_attempt_time: nextAttemptIso,
+                    status: 'pending',
+                    is_active: true,
+                });
+            }
+            setIsFollowUpModalOpen(false);
+        } catch (err) {
+            console.error('Failed to save follow-up:', err);
+            alert('שגיאה בשמירת תזמון Follow-Up.');
+        } finally {
+            setSavingFollowUp(false);
+        }
+    };
+
+    const [targetHour, targetMinute] = (targetTime || '10:00').split(':');
+    const handleHourChange = (newHour) => setTargetTime(`${newHour}:${targetMinute || '00'}`);
+    const handleMinuteChange = (newMinute) => setTargetTime(`${targetHour || '10'}:${newMinute}`);
+    const businessHoursList = [
+        '08:00', '09:00', '10:00', '11:00', '12:00', '13:00',
+        '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'
+    ];
     // Import callsApi logic
     // We need to import callsApi. Since it's exported from APIcalls.js as 'callsApi', we likely need to fix imports or just use the default export if attached to it. 
     // Looking at file 2, APIcalls.js exports `callsApi` as a named export and `api` (axios instance) as default. 
@@ -405,8 +500,8 @@ const CallList = () => {
                         <Filter size={16} /> Filters <ChevronDown size={16} style={{ transform: showFilters ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
                     </button>
                     {Object.values(filters).some(v => v !== '') && (
-                        <button 
-                            style={{ ...styles.filterButton, backgroundColor: '#e74c3c', color: '#fff', border: 'none' }} 
+                        <button
+                            style={{ ...styles.filterButton, backgroundColor: '#e74c3c', color: '#fff', border: 'none' }}
                             onClick={handleClearFilters}
                         >
                             Clear Filters
@@ -504,8 +599,8 @@ const CallList = () => {
                             const isViewed = viewedCallIds.includes(String(call.id));
                             const audioSrc = (call.has_recording || call.recording_url) ? `${baseURL}/api/calls/${call.id}/audio/` : null;
                             return (
-                                <tr 
-                                    key={call.id} 
+                                <tr
+                                    key={call.id}
                                     ref={isLastSelected ? activeRowRef : null}
                                     style={isLastSelected ? styles.tableRowHighlighted : styles.tableRow}
                                 >
@@ -527,7 +622,7 @@ const CallList = () => {
                                     }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                             {!isViewed && (
-                                                <span 
+                                                <span
                                                     style={{
                                                         width: '8px',
                                                         height: '8px',
@@ -596,14 +691,14 @@ const CallList = () => {
                                                             call.decision_summary.health_score >= 75
                                                                 ? '#ecfdf5'
                                                                 : call.decision_summary.health_score >= 50
-                                                                ? '#fffbeb'
-                                                                : '#fef2f2',
+                                                                    ? '#fffbeb'
+                                                                    : '#fef2f2',
                                                         color:
                                                             call.decision_summary.health_score >= 75
                                                                 ? '#047857'
                                                                 : call.decision_summary.health_score >= 50
-                                                                ? '#b45309'
-                                                                : '#b91c1c',
+                                                                    ? '#b45309'
+                                                                    : '#b91c1c',
                                                     }}
                                                 >
                                                     {call.decision_summary.health_score}/100
@@ -631,13 +726,38 @@ const CallList = () => {
                                         )}
                                     </td>
                                     <td style={styles.tableTd}>
-                                        <Link 
-                                            to={`/calls/${call.id}`} 
-                                            onClick={() => handleCallClick(call.id)} 
-                                            style={styles.viewLink}
-                                        >
-                                            View Details
-                                        </Link>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                            <Link
+                                                to={`/calls/${call.id}`}
+                                                onClick={() => handleCallClick(call.id)}
+                                                style={styles.viewLink}
+                                            >
+                                                View Details
+                                            </Link>
+                                            {followUpEnabled && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openFollowUpModal(call)}
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '4px',
+                                                        padding: '5px 10px',
+                                                        borderRadius: '6px',
+                                                        border: '1px solid #f59e0b',
+                                                        backgroundColor: '#fffbeb',
+                                                        color: '#b45309',
+                                                        fontWeight: 600,
+                                                        fontSize: '0.8rem',
+                                                        cursor: 'pointer',
+                                                    }}
+                                                    title="Schedule Follow-Up"
+                                                >
+                                                    <CalendarClock size={14} />
+                                                    Follow-Up
+                                                </button>
+                                            )}
+                                        </div>
                                     </td>
                                 </tr>
                             );
@@ -661,6 +781,177 @@ const CallList = () => {
                         )
                     )}
                     <button style={{ ...styles.pageButton, padding: '8px 12px' }} onClick={() => setPage(p => p + 1)} disabled={page === totalPages}>Next</button>
+                </div>
+            )}
+
+            {followUpEnabled && isFollowUpModalOpen && followUpCall && (
+                <div style={{
+                    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    zIndex: 1000, backdropFilter: 'blur(4px)'
+                }}>
+                    <div style={{
+                        backgroundColor: '#ffffff', borderRadius: '16px', padding: '24px',
+                        width: '90%', maxWidth: '480px',
+                        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
+                        direction: 'rtl', fontFamily: 'inherit'
+                    }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 'bold', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <CalendarClock size={20} color="#f59e0b" />
+                                תזמון Follow-Up ללקוח
+                            </h3>
+                            <button onClick={() => setIsFollowUpModalOpen(false)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748b' }}>
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        <div style={{ marginBottom: '16px', backgroundColor: '#f8fafc', padding: '12px', borderRadius: '8px', fontSize: '14px' }}>
+                            <div><strong>מספר טלפון:</strong> {followUpCall.phone_number}</div>
+                            <div><strong>זמן שיחה מקורי:</strong> {followUpCall.formatted_created_at}</div>
+                        </div>
+
+                        {checkingLead ? (
+                            <div style={{ padding: '10px', fontSize: '13px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '16px' }}>
+                                <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> בודק סטטוס לקוח במערכת...
+                            </div>
+                        ) : existingLeadInfo ? (
+                            <div style={{
+                                background: 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)',
+                                border: '2px solid #ef4444', color: '#991b1b', padding: '14px 16px',
+                                borderRadius: '12px', fontSize: '13px', marginBottom: '18px',
+                                display: 'flex', alignItems: 'flex-start', gap: '10px'
+                            }}>
+                                <AlertTriangle size={22} color="#dc2626" style={{ flexShrink: 0, marginTop: '2px' }} />
+                                <div>
+                                    <strong style={{ color: '#dc2626', fontSize: '14px', display: 'block', marginBottom: '4px' }}>
+                                        לקוח זה כבר קיים במערכת ה-Follow Up!
+                                    </strong>
+                                    <div style={{ fontSize: '13px', fontWeight: '600', color: '#7f1d1d' }}>
+                                        סטטוס נוכחי: {existingLeadInfo.status} | מתוזמן ל: <strong>{new Date(existingLeadInfo.next_attempt_time).toLocaleString('he-IL')}</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : null}
+
+                        <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+                            <button
+                                type="button"
+                                onClick={() => setScheduleMode('specific')}
+                                style={{
+                                    flex: 1, padding: '8px 12px', borderRadius: '8px',
+                                    border: scheduleMode === 'specific' ? '2px solid #f59e0b' : '1px solid #cbd5e1',
+                                    backgroundColor: scheduleMode === 'specific' ? '#fffbe5' : '#ffffff',
+                                    color: scheduleMode === 'specific' ? '#b45309' : '#475569',
+                                    fontWeight: '600', cursor: 'pointer'
+                                }}
+                            >
+                                תאריך ושעה דינמיים
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setScheduleMode('interval')}
+                                style={{
+                                    flex: 1, padding: '8px 12px', borderRadius: '8px',
+                                    border: scheduleMode === 'interval' ? '2px solid #f59e0b' : '1px solid #cbd5e1',
+                                    backgroundColor: scheduleMode === 'interval' ? '#fffbe5' : '#ffffff',
+                                    color: scheduleMode === 'interval' ? '#b45309' : '#475569',
+                                    fontWeight: '600', cursor: 'pointer'
+                                }}
+                            >
+                                מרווח זמן מהיר
+                            </button>
+                        </div>
+
+                        {scheduleMode === 'specific' ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', color: '#07455c', marginBottom: '4px' }}>תאריך יעד</label>
+                                    <input type="date" value={targetDate} onChange={e => setTargetDate(e.target.value)} className="modal-input" />
+                                </div>
+                                <div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                                        <label style={{ fontSize: '13px', fontWeight: '700', color: '#07455c' }}>שעת חיוג (שעון 24 שעות)</label>
+                                        <div className="time-display-badge">
+                                            <Clock size={14} />
+                                            <span>{targetTime} (24h)</span>
+                                        </div>
+                                    </div>
+                                    <div className="time-picker-box">
+                                        <div className="time-select-group">
+                                            <select value={targetHour} onChange={(e) => handleHourChange(e.target.value)} className="time-select">
+                                                {['08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20'].map(h => (
+                                                    <option key={h} value={h}>{h}:00</option>
+                                                ))}
+                                            </select>
+                                            <span className="time-colon">:</span>
+                                            <select value={targetMinute} onChange={(e) => handleMinuteChange(e.target.value)} className="time-select">
+                                                {['00', '15', '30', '45'].map(m => (
+                                                    <option key={m} value={m}>{m}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '500', display: 'block', marginBottom: '6px' }}>בחירת שעה עגולה בלחיצה:</span>
+                                            <div className="time-preset-grid">
+                                                {businessHoursList.map(timeStr => (
+                                                    <button
+                                                        key={timeStr}
+                                                        type="button"
+                                                        className={`time-pill-btn ${targetTime === timeStr ? 'active' : ''}`}
+                                                        onClick={() => setTargetTime(timeStr)}
+                                                    >
+                                                        {timeStr}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div style={{ marginBottom: '20px' }}>
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: '500', color: '#475569', marginBottom: '6px' }}>בעוד כמה שעות לחייג?</label>
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                    {[2, 4, 24, 48].map(h => (
+                                        <button
+                                            key={h}
+                                            type="button"
+                                            onClick={() => setQuickIntervalHours(h)}
+                                            style={{
+                                                flex: 1, padding: '8px', borderRadius: '6px',
+                                                border: quickIntervalHours === h ? '2px solid #f59e0b' : '1px solid #cbd5e1',
+                                                backgroundColor: quickIntervalHours === h ? '#fef3c7' : '#ffffff',
+                                                fontWeight: '600', cursor: 'pointer'
+                                            }}
+                                        >
+                                            {h} שעות
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                            <button type="button" onClick={() => setIsFollowUpModalOpen(false)} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', cursor: 'pointer' }}>
+                                ביטול
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleSaveFollowUp}
+                                disabled={savingFollowUp}
+                                style={{
+                                    padding: '8px 16px', borderRadius: '8px', border: 'none',
+                                    backgroundColor: '#f59e0b', color: '#ffffff', fontWeight: '600',
+                                    cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
+                                }}
+                            >
+                                {savingFollowUp ? <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> : <CalendarClock size={16} />}
+                                {existingLeadInfo ? 'עדכן תזמון' : 'שמור תזמון'}
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
         </div>

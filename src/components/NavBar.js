@@ -6,9 +6,11 @@ import updatedLogo from '../updated_logo.png';
 import UserQuota from './UserQuota';
 import { Menu, X, Bell } from 'lucide-react';
 import AlertsManagementModal from './AlertsManagementModal';
+import { useFollowUpFeature } from '../context/FollowUpContext';
 
 const NavBar = () => {
   const { user } = useAuth0();
+  const { followUpEnabled } = useFollowUpFeature();
   const [showQuota, setShowQuota] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false); // Add state for mobile menu
   const [alertCount, setAlertCount] = useState(0);
@@ -60,6 +62,11 @@ const NavBar = () => {
           <li>
             <Link to="/calls/new" onClick={() => setMenuOpen(false)}>New Call</Link>
           </li>
+          {followUpEnabled && (
+            <li>
+              <Link to="/followups" onClick={() => setMenuOpen(false)}>Follow-Up</Link>
+            </li>
+          )}
         </ul>
       </nav>
 

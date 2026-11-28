@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Power, AlertOctagon, Activity } from 'lucide-react';
+import { Power, AlertOctagon, Activity, CalendarClock } from 'lucide-react';
 import { callsApi } from './APIcalls';
+import { useFollowUpFeature } from '../context/FollowUpContext';
 
 const SystemControlPanel = () => {
     const [status, setStatus] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [followUpToggling, setFollowUpToggling] = useState(false);
+    const { followUpEnabled, setFollowUpEnabled } = useFollowUpFeature();
 
     useEffect(() => {
         fetchStatus();
@@ -29,6 +32,26 @@ const SystemControlPanel = () => {
             } finally {
                 setLoading(false);
             }
+        }
+    };
+
+    const handleToggleFollowUpFeature = async () => {
+        const nextEnabled = !followUpEnabled;
+        const confirmMsg = nextEnabled
+            ? "Enable Follow-Up feature? Users will see Follow-Up in the navigation bar and Call History, and automated follow-up calls will run."
+            : "Disable Follow-Up feature? Users will NO LONGER see Follow-Up anywhere in the UI, and all Follow-Up automation will be stopped.";
+
+        if (!window.confirm(confirmMsg)) return;
+
+        setFollowUpToggling(true);
+        try {
+            const res = await callsApi.toggleFollowUpFeature(nextEnabled);
+            setFollowUpEnabled(Boolean(res.is_feature_enabled));
+        } catch (err) {
+            console.error("Failed to toggle Follow-Up feature:", err);
+            alert("Failed to update Follow-Up feature status.");
+        } finally {
+            setFollowUpToggling(false);
         }
     };
 
@@ -94,6 +117,56 @@ const SystemControlPanel = () => {
                     <div style={styles.metricVal}>{status.latency}</div>
                     <div style={styles.metricLabel}>Avg Latency</div>
                 </div>
+            </div>
+
+            <div style={{
+                padding: '2rem',
+                borderRadius: '16px',
+                background: followUpEnabled
+                    ? 'linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%)'
+                    : 'linear-gradient(135deg, #64748b 0%, #334155 100%)',
+                color: 'white',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '1rem',
+                flexWrap: 'wrap',
+                boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
+            }}>
+                <div>
+                    <h2 style={{ fontSize: '1.5rem', fontWeight: '800', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <CalendarClock size={26} />
+                        FOLLOW-UP FEATURE IS {followUpEnabled ? 'ENABLED' : 'DISABLED'}
+                    </h2>
+                    <p style={{ opacity: 0.9, marginTop: '8px', marginBottom: 0 }}>
+                        {followUpEnabled
+                            ? "Follow-Up tab, scheduling actions, and automated retries are visible and active for users."
+                            : "Follow-Up is completely hidden from all user views and automated follow-up calls are disabled."}
+                    </p>
+                </div>
+                <button
+                    onClick={handleToggleFollowUpFeature}
+                    disabled={followUpToggling}
+                    style={{
+                        padding: '12px 24px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        cursor: followUpToggling ? 'not-allowed' : 'pointer',
+                        backgroundColor: 'white',
+                        color: followUpEnabled ? '#dc2626' : '#16a34a',
+                        fontWeight: 'bold',
+                        fontSize: '1rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
+                    }}
+                >
+                    <Power size={20} />
+                    {followUpToggling
+                        ? "UPDATING..."
+                        : (followUpEnabled ? "DISABLE FOLLOW-UP" : "ENABLE FOLLOW-UP")}
+                </button>
             </div>
         </div>
     );

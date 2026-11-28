@@ -101,6 +101,13 @@ export const callsApi = {
     return response.data;
   },
 
+  toggleFollowUpFeature: async (isFeatureEnabled) => {
+    const response = await api.post('/api/admin/followups/toggle-feature/', {
+      is_feature_enabled: isFeatureEnabled
+    });
+    return response.data;
+  },
+
   getVoiceSetting: async () => {
     const response = await api.get('/api/admin/voice-setting/');
     return response.data;
@@ -228,6 +235,52 @@ export const callsApi = {
     const response = await api.get(`/api/benchmark-providers/?${params.toString()}`, {
       timeout: 90000,
     });
+    return response.data;
+  }
+};
+
+export const followUpApi = {
+  getSettings: async () => {
+    const response = await api.get('/api/followups/settings/');
+    return response.data;
+  },
+
+  updateSettings: async (settings) => {
+    const response = await api.patch('/api/followups/settings/', settings);
+    return response.data;
+  },
+
+  getFollowUps: async (filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.status) params.append('status', filters.status);
+    if (typeof filters.is_active !== 'undefined') params.append('is_active', filters.is_active);
+
+    const response = await api.get(`/api/followups/?${params.toString()}`);
+    return response.data;
+  },
+
+  stopFollowUp: async (id) => {
+    const response = await api.patch(`/api/followups/${encodeURIComponent(id)}/`, { is_active: false });
+    return response.data;
+  },
+
+  deleteFollowUp: async (id) => {
+    const response = await api.delete(`/api/followups/${encodeURIComponent(id)}/`);
+    return response.data;
+  },
+
+  updateLead: async (id, data) => {
+    const response = await api.patch(`/api/followups/${encodeURIComponent(id)}/`, data);
+    return response.data;
+  },
+
+  addFollowUp: async (data) => {
+    const response = await api.post('/api/followups/', data);
+    return response.data;
+  },
+
+  checkLeadStatus: async (phoneNumber) => {
+    const response = await api.get(`/api/followups/check-lead/?phone_number=${encodeURIComponent(phoneNumber)}`);
     return response.data;
   }
 };
