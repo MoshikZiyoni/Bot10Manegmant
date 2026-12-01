@@ -11,6 +11,8 @@ import {
     RefreshCw,
     Loader2,
     ShieldCheck,
+    Clock,
+    Power,
 } from 'lucide-react';
 import { callsApi } from './APIcalls';
 
@@ -58,6 +60,9 @@ const LLMModelManager = () => {
     const [benchLoading, setBenchLoading] = useState(false);
     const [benchOutput, setBenchOutput] = useState('');
     const [statusMsg, setStatusMsg] = useState(null);
+    const [autoSelectStatus, setAutoSelectStatus] = useState(null);
+    const [autoSelectToggling, setAutoSelectToggling] = useState(false);
+    const [autoSelectRunning, setAutoSelectRunning] = useState(false);
 
     const [source, setSource] = useState('env');
     const [presets, setPresets] = useState([]);
@@ -114,9 +119,19 @@ const LLMModelManager = () => {
         }
     }, [applyConfigToForm]);
 
+    const fetchAutoSelectStatus = useCallback(async () => {
+        try {
+            const data = await callsApi.getOpenRouterAutoSelectStatus();
+            setAutoSelectStatus(data);
+        } catch (err) {
+            console.warn('Auto-select status unavailable:', err?.message || err);
+        }
+    }, []);
+
     useEffect(() => {
         fetchSettings();
-    }, [fetchSettings]);
+        fetchAutoSelectStatus();
+    }, [fetchSettings, fetchAutoSelectStatus]);
 
     const loadOrEndpoints = useCallback(async (targetModel) => {
         const m = (targetModel || '').trim();
@@ -327,6 +342,57 @@ const LLMModelManager = () => {
             setBenchOutput(`Benchmark failed: ${err?.response?.data?.error || err.message}`);
         } finally {
             setBenchLoading(false);
+        }
+    };
+
+    const handleToggleAutoSelect = async () => {
+        const nextEnabled = !(autoSelectStatus?.enabled ?? true);
+        setAutoSelectToggling(true);
+        try {
+            const res = await callsApi.toggleOpenRouterAutoSelect(nextEnabled);
+            setAutoSelectStatus((prev) => ({
+                ...(prev || {}),
+                enabled: res.enabled,
+                enabled_source: res.source,
+            }));
+            setStatusMsg({
+                type: 'success',
+                text: res.enabled
+                    ? 'הבחירה האוטומטית היומית (07:00) הופעלה.'
+                    : 'הבחירה האוטומטית היומית (07:00) כובתה.',
+            });
+        } catch (err) {
+            setStatusMsg({
+                type: 'error',
+                text: err?.response?.data?.error || 'שגיאה בעדכון מצב הבחירה האוטומטית.',
+            });
+        } finally {
+            setAutoSelectToggling(false);
+        }
+    };
+
+    const handleRunAutoSelectNow = async () => {
+        setAutoSelectRunning(true);
+        setBenchOutput('מריץ בדיקה אוטומטית על 5 הספקים המובילים ובוחר את הסדר המהיר ביותר...');
+        try {
+            const res = await callsApi.runOpenRouterAutoSelect({ force: false });
+            if (res.table) setBenchOutput(res.table);
+            await Promise.all([fetchAutoSelectStatus(), fetchSettings()]);
+            setStatusMsg({
+                type: res.ok ? 'success' : 'error',
+                text: res.switched
+                    ? `הסדר עודכן בהצלחה: ${(res.new_order || []).join(' → ')}`
+                    : res.ok
+                        ? `הסדר הנוכחי נשמר (${res.reason}): ${(res.new_order || []).join(' → ')}`
+                        : `לא בוצעה החלפה (${res.reason}).`,
+            });
+        } catch (err) {
+            setStatusMsg({
+                type: 'error',
+                text: err?.response?.data?.error || 'שגיאה בהרצת הבחירה האוטומטית.',
+            });
+        } finally {
+            setAutoSelectRunning(false);
         }
     };
 
@@ -645,6 +711,72 @@ const LLMModelManager = () => {
                     </button>
                 </div>
             </form>
+
+            {/* Daily OpenRouter Auto-Select */}
+            <div style={styles.benchCard}>
+                <div style={styles.benchHeader}>
+                    <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <h3 style={{ ...styles.sectionTitle, margin: 0 }}>
+                                <Clock size={18} color="#2563eb" />
+                                בחירה אוטומטית יומית של ספק OpenRouter
+                            </h3>
+                            <span
+                                style={{
+                                    padding: '2px 10px',
+                                    borderRadius: '999px',
+                                    fontSize: '0.75rem',
+                                    fontWeight: '700',
+                                    backgroundColor: autoSelectStatus?.enabled === false ? '#e5e7eb' : '#dcfce7',
+                                    color: autoSelectStatus?.enabled === false ? '#374151' : '#166534',
+                                }}
+                            >
+                                {autoSelectStatus?.enabled === false ? 'כבוי' : 'פעיל'}
+                            </span>
+                        </div>
+                        <p style={{ margin: '4px 0 0 0', fontSize: '0.84rem', color: '#6b7280' }}>
+                            {`רץ אוטומטית כל יום ב-${autoSelectStatus?.settings?.run_time || '07:00'} (${autoSelectStatus?.settings?.timezone || 'Asia/Jerusalem'}), בודק את 5 הספקים המובילים ומעדכן לסדר המהיר והיציב ביותר (עד 5 ספקים).`}
+                        </p>
+                        {autoSelectStatus?.settings?.providers && (
+                            <p style={{ margin: '4px 0 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+                                {`מועמדים: ${autoSelectStatus.settings.providers.join(', ')}`}
+                            </p>
+                        )}
+                        {autoSelectStatus?.last_run && (
+                            <p style={{ margin: '4px 0 0 0', fontSize: '0.78rem', color: '#475569' }}>
+                                {`ריצה אחרונה: ${new Date(autoSelectStatus.last_run.timestamp).toLocaleString('he-IL')} · סדר נבחר: ${(autoSelectStatus.last_run.new_order || []).join(' → ') || '-'} (${autoSelectStatus.last_run.reason || ''})`}
+                            </p>
+                        )}
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <button
+                            type="button"
+                            onClick={handleToggleAutoSelect}
+                            disabled={autoSelectToggling}
+                            style={{
+                                ...styles.benchBtn,
+                                backgroundColor: autoSelectStatus?.enabled === false ? '#059669' : '#dc2626',
+                            }}
+                        >
+                            <Power size={16} />
+                            {autoSelectToggling
+                                ? 'מעדכן...'
+                                : autoSelectStatus?.enabled === false
+                                    ? 'הפעל בחירה אוטומטית'
+                                    : 'כבה בחירה אוטומטית'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleRunAutoSelectNow}
+                            disabled={autoSelectRunning || benchLoading}
+                            style={{ ...styles.benchBtn, backgroundColor: '#2563eb' }}
+                        >
+                            <Zap size={16} />
+                            {autoSelectRunning ? 'בודק ובוחר...' : 'הרץ ובחר עכשיו'}
+                        </button>
+                    </div>
+                </div>
+            </div>
 
             {/* Live Cloud Benchmark */}
             <div style={styles.benchCard}>

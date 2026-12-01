@@ -236,6 +236,29 @@ export const callsApi = {
       timeout: 90000,
     });
     return response.data;
+  },
+
+  getOpenRouterAutoSelectStatus: async () => {
+    const response = await api.get('/api/admin/openrouter-auto-select/status/');
+    return response.data;
+  },
+
+  toggleOpenRouterAutoSelect: async (enabled) => {
+    const response = await api.post('/api/admin/openrouter-auto-select/toggle/', { enabled });
+    return response.data;
+  },
+
+  runOpenRouterAutoSelect: async ({ dryRun = false, force = false } = {}) => {
+    const params = new URLSearchParams();
+    if (dryRun) params.append('dry_run', '1');
+    if (force) params.append('force', '1');
+    const qs = params.toString();
+    const response = await api.post(
+      `/api/admin/openrouter-auto-select/run/${qs ? `?${qs}` : ''}`,
+      {},
+      { timeout: 90000 }
+    );
+    return response.data;
   }
 };
 
