@@ -135,6 +135,10 @@ export const callsApi = {
     if (params.q) qs.append('q', params.q);
     if (params.gender) qs.append('gender', params.gender);
     if (params.type) qs.append('type', params.type);
+    if (params.language) qs.append('language', params.language);
+    if (params.persona) qs.append('persona', params.persona);
+    if (params.context) qs.append('context', params.context);
+    if (typeof params.offset === 'number') qs.append('offset', String(params.offset));
     if (params.limit) qs.append('limit', String(params.limit));
     const response = await api.get(`/api/admin/voice-engine/search-voices/?${qs.toString()}`);
     return response.data;

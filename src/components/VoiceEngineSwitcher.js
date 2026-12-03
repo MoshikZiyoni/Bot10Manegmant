@@ -52,7 +52,6 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
         engine: 'pipeline_3part',
         gemini_live_model: 'models/gemini-4-live',
         gemini_live_voice: 'Charon',
-        enable_affective_dialog: false,
         thinking_level: 'off',
     });
     const [voices, setVoices] = useState(DEFAULT_VOICES);
@@ -60,12 +59,17 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
     const [pipelineSummary, setPipelineSummary] = useState({});
     const [toast, setToast] = useState(null);
 
-    // Search & live preview state
+    // Full-width 2,000+ voice explorer state
     const [showExplorer, setShowExplorer] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [searchGender, setSearchGender] = useState('');
+    const [searchLanguage, setSearchLanguage] = useState('');
+    const [searchPersona, setSearchPersona] = useState('');
+    const [facets, setFacets] = useState({ languages: [], personas: [], contexts: [] });
     const [searching, setSearching] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
     const [searchResults, setSearchResults] = useState([]);
+    const [hasMore, setHasMore] = useState(false);
     const [catalogStats, setCatalogStats] = useState(null);
     const [testText, setTestText] = useState('היי, שלום! מדבר עומר מבוט טן, שומעים אותי טוב?');
     const [testingVoiceId, setTestingVoiceId] = useState(null);
@@ -136,21 +140,35 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
         }
     };
 
-    const handleSearchVoices = async (overrideQuery) => {
-        const qVal = typeof overrideQuery === 'string' ? overrideQuery : searchQuery;
-        setSearching(true);
+    const runVoiceSearch = async ({ append = false, qOverride, genderOverride, langOverride, personaOverride } = {}) => {
+        const nextOffset = append ? searchResults.length : 0;
+        if (append) setLoadingMore(true);
+        else setSearching(true);
         try {
             const res = await callsApi.searchGeminiLiveVoices({
-                q: qVal.trim(),
-                gender: searchGender,
-                limit: 40,
+                q: (typeof qOverride === 'string' ? qOverride : searchQuery).trim(),
+                gender: typeof genderOverride === 'string' ? genderOverride : searchGender,
+                language: typeof langOverride === 'string' ? langOverride : searchLanguage,
+                persona: typeof personaOverride === 'string' ? personaOverride : searchPersona,
+                offset: nextOffset,
+                limit: 60,
             });
-            setSearchResults(Array.isArray(res?.voices) ? res.voices : []);
+            const incoming = Array.isArray(res?.voices) ? res.voices : [];
+            setSearchResults((prev) => (append ? [...prev, ...incoming] : incoming));
+            setHasMore(Boolean(res?.has_more));
             setCatalogStats({ total: res?.total_catalog || 0, matched: res?.matched || 0 });
+            if (res?.facets) {
+                setFacets({
+                    languages: res.facets.languages || [],
+                    personas: res.facets.personas || [],
+                    contexts: res.facets.contexts || [],
+                });
+            }
         } catch (err) {
             showToast('error', `❌ חיפוש קולות נכשל: ${err?.response?.data?.error || err.message}`);
         } finally {
             setSearching(false);
+            setLoadingMore(false);
         }
     };
 
@@ -204,6 +222,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
         flexDirection: 'column',
         gap: '0.65rem',
         position: 'relative',
+        boxSizing: 'border-box',
     });
 
     const linkBtnStyle = {
@@ -227,6 +246,8 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                 padding: '1.15rem 1.35rem',
                 marginBottom: '1.5rem',
                 boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+                boxSizing: 'border-box',
+                width: '100%',
             }}
         >
             <div
@@ -299,462 +320,522 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                     טוען מצב מנוע...
                 </div>
             ) : (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
-                    {/* Option 1: 3-Part Pipeline */}
-                    <div
-                        style={cardStyle(isPipeline, '#059669')}
-                        onClick={() => {
-                            if (!saving && !isPipeline) {
-                                savePatch(
-                                    { engine: 'pipeline_3part' },
-                                    '✅ עברת למודל המשולש (Deepgram + DeepSeek + Google) — פעיל מהשיחה הבאה.'
-                                );
-                            }
-                        }}
-                    >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#064e3b' }}>
-                                <Layers size={18} color="#059669" />
-                                מודל משולש (Deepgram + DeepSeek + Google)
+                <>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
+                        {/* Option 1: 3-Part Pipeline */}
+                        <div
+                            style={cardStyle(isPipeline, '#059669')}
+                            onClick={() => {
+                                if (!saving && !isPipeline) {
+                                    savePatch(
+                                        { engine: 'pipeline_3part' },
+                                        '✅ עברת למודל המשולש (Deepgram + DeepSeek + Google) — פעיל מהשיחה הבאה.'
+                                    );
+                                }
+                            }}
+                        >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#064e3b' }}>
+                                    <Layers size={18} color="#059669" />
+                                    מודל משולש (Deepgram + DeepSeek + Google)
+                                </div>
+                                {isPipeline && <CheckCircle2 size={18} color="#059669" />}
                             </div>
-                            {isPipeline && <CheckCircle2 size={18} color="#059669" />}
+
+                            <div style={{ fontSize: '0.82rem', color: '#374151', lineHeight: 1.45 }}>
+                                תמלול STT ({pipelineSummary.stt || 'deepgram'}) → LLM ({pipelineSummary.llm_model || 'DeepSeek'}) → TTS ({pipelineSummary.tts_provider || 'google'} / {pipelineSummary.tts_voice || 'ברירת מחדל'})
+                            </div>
+
+                            {onNavigateTab && (
+                                <div
+                                    style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: 'auto', paddingTop: '4px' }}
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <button type="button" style={linkBtnStyle} onClick={() => onNavigateTab('pipeline')}>
+                                        הגדרות STT & Pipeline
+                                    </button>
+                                    <button type="button" style={linkBtnStyle} onClick={() => onNavigateTab('llm')}>
+                                        מודלי AI
+                                    </button>
+                                    <button type="button" style={linkBtnStyle} onClick={() => onNavigateTab('tts')}>
+                                        מנוע TTS
+                                    </button>
+                                </div>
+                            )}
                         </div>
 
-                        <div style={{ fontSize: '0.82rem', color: '#374151', lineHeight: 1.45 }}>
-                            תמלול STT ({pipelineSummary.stt || 'deepgram'}) → LLM ({pipelineSummary.llm_model || 'DeepSeek'}) → TTS ({pipelineSummary.tts_provider || 'google'} / {pipelineSummary.tts_voice || 'ברירת מחדל'})
-                        </div>
+                        {/* Option 2: Gemini 4 Live */}
+                        <div
+                            style={cardStyle(isGeminiLive, '#4f46e5')}
+                            onClick={() => {
+                                if (!saving && !isGeminiLive) {
+                                    savePatch(
+                                        { engine: 'gemini_4_live' },
+                                        '✅ עברת ל-Gemini 4 Live (Speech-to-Speech) — פעיל מהשיחה הבאה.'
+                                    );
+                                }
+                            }}
+                        >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#312e81' }}>
+                                    <Sparkles size={18} color="#4f46e5" />
+                                    Gemini 4 Live (Speech-to-Speech)
+                                </div>
+                                {isGeminiLive && <CheckCircle2 size={18} color="#4f46e5" />}
+                            </div>
 
-                        {onNavigateTab && (
+                            <div style={{ fontSize: '0.82rem', color: '#374151', lineHeight: 1.45 }}>
+                                מודל אודיו-לאודיו ישיר בזמן אמת (<code style={{ fontSize: '0.78rem' }}>{config.gemini_live_model}</code>) עם שיהוי נמוך במיוחד והבנת טון טבעית.
+                            </div>
+
                             <div
-                                style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: 'auto', paddingTop: '4px' }}
+                                style={{
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
+                                    alignItems: 'center',
+                                    gap: '0.6rem',
+                                    marginTop: '2px',
+                                }}
                                 onClick={(e) => e.stopPropagation()}
                             >
-                                <button type="button" style={linkBtnStyle} onClick={() => onNavigateTab('pipeline')}>
-                                    הגדרות STT & Pipeline
-                                </button>
-                                <button type="button" style={linkBtnStyle} onClick={() => onNavigateTab('llm')}>
-                                    מודלי AI
-                                </button>
-                                <button type="button" style={linkBtnStyle} onClick={() => onNavigateTab('tts')}>
-                                    מנוע TTS
-                                </button>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Option 2: Gemini 4 Live */}
-                    <div
-                        style={cardStyle(isGeminiLive, '#4f46e5')}
-                        onClick={() => {
-                            if (!saving && !isGeminiLive) {
-                                savePatch(
-                                    { engine: 'gemini_4_live' },
-                                    '✅ עברת ל-Gemini 4 Live (Speech-to-Speech) — פעיל מהשיחה הבאה.'
-                                );
-                            }
-                        }}
-                    >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#312e81' }}>
-                                <Sparkles size={18} color="#4f46e5" />
-                                Gemini 4 Live (Speech-to-Speech)
-                            </div>
-                            {isGeminiLive && <CheckCircle2 size={18} color="#4f46e5" />}
-                        </div>
-
-                        <div style={{ fontSize: '0.82rem', color: '#374151', lineHeight: 1.45 }}>
-                            מודל אודיו-לאודיו ישיר בזמן אמת (<code style={{ fontSize: '0.78rem' }}>{config.gemini_live_model}</code>) עם שיהוי נמוך במיוחד.
-                        </div>
-
-                        <div
-                            style={{
-                                display: 'flex',
-                                flexWrap: 'wrap',
-                                alignItems: 'center',
-                                gap: '0.65rem',
-                                marginTop: '2px',
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            {/* Voice selector + live preview */}
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#1f2937' }}>
-                                <Volume2 size={14} color="#4f46e5" />
-                                <span>קול:</span>
-                                <select
-                                    value={config.gemini_live_voice}
-                                    disabled={saving}
-                                    onChange={(e) =>
-                                        savePatch(
-                                            { gemini_live_voice: e.target.value },
-                                            `✅ קול Gemini 4 Live עודכן ל-${e.target.value}.`
-                                        )
-                                    }
-                                    style={{
-                                        border: '1px solid #d4d4d8',
-                                        borderRadius: '8px',
-                                        padding: '4px 8px',
-                                        fontSize: '0.8rem',
-                                        backgroundColor: '#ffffff',
-                                        color: '#111827',
-                                        maxWidth: '215px',
-                                    }}
-                                >
-                                    {hasCustomSelectedVoice && (
-                                        <option value={config.gemini_live_voice}>
-                                            {config.gemini_live_voice} (קול מותאם מהקטלוג)
-                                        </option>
-                                    )}
-                                    {voices.map((v) => (
-                                        <option key={v.id} value={v.id}>
-                                            {v.label}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-
-                            <button
-                                type="button"
-                                disabled={testingVoiceId === config.gemini_live_voice}
-                                onClick={() => handleTestVoice(config.gemini_live_voice)}
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '5px',
-                                    border: '1px solid #c7d2fe',
-                                    backgroundColor: playingVoiceId === config.gemini_live_voice ? '#4f46e5' : '#eef2ff',
-                                    color: playingVoiceId === config.gemini_live_voice ? '#ffffff' : '#3730a3',
-                                    borderRadius: '8px',
-                                    padding: '4px 10px',
-                                    fontSize: '0.78rem',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                }}
-                            >
-                                {testingVoiceId === config.gemini_live_voice ? (
-                                    <Loader2 size={13} className="animate-spin" />
-                                ) : playingVoiceId === config.gemini_live_voice ? (
-                                    <Square size={12} />
-                                ) : (
-                                    <Play size={12} />
-                                )}
-                                <span>{playingVoiceId === config.gemini_live_voice ? 'עצור' : 'בדוק קול בלייב'}</span>
-                            </button>
-
-                            {/* Thinking level selector */}
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#1f2937' }}>
-                                <Brain size={14} color="#4f46e5" />
-                                <span>דרגת חשיבה:</span>
-                                <select
-                                    value={config.thinking_level || 'off'}
-                                    disabled={saving}
-                                    onChange={(e) =>
-                                        savePatch(
-                                            { thinking_level: e.target.value },
-                                            `✅ דרגת החשיבה עודכנה ל-${e.target.value}.`
-                                        )
-                                    }
-                                    style={{
-                                        border: '1px solid #d4d4d8',
-                                        borderRadius: '8px',
-                                        padding: '4px 8px',
-                                        fontSize: '0.8rem',
-                                        backgroundColor: '#ffffff',
-                                        color: '#111827',
-                                    }}
-                                >
-                                    {thinkingLevels.map((lvl) => (
-                                        <option key={lvl.id} value={lvl.id}>
-                                            {lvl.label}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-
-                            {/* Affective dialog */}
-                            <label
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    fontSize: '0.8rem',
-                                    color: '#1f2937',
-                                    cursor: 'pointer',
-                                }}
-                            >
-                                <input
-                                    type="checkbox"
-                                    checked={!!config.enable_affective_dialog}
-                                    disabled={saving}
-                                    onChange={(e) =>
-                                        savePatch(
-                                            { enable_affective_dialog: e.target.checked },
-                                            e.target.checked
-                                                ? '✅ Affective Dialog הופעל עבור Gemini 4 Live.'
-                                                : 'Affective Dialog כובה.'
-                                        )
-                                    }
-                                />
-                                <span>Affective Dialog</span>
-                            </label>
-                        </div>
-
-                        {selectedVoiceMeta?.requires_tier3 && (
-                            <div style={{ fontSize: '0.76rem', color: '#b45309', backgroundColor: '#fffbeb', padding: '5px 8px', borderRadius: '6px', border: '1px solid #fde68a' }}>
-                                שים לב: קול משוכפל ב-Gemini 4 Live דורש Paid Quota Tier 3 בחשבון Google (ב-Tier 2 תחזור שגיאת 1008).
-                            </div>
-                        )}
-
-                        {/* Collapsible 2,000+ Voice Explorer */}
-                        <div onClick={(e) => e.stopPropagation()} style={{ marginTop: '4px' }}>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    const next = !showExplorer;
-                                    setShowExplorer(next);
-                                    if (next && searchResults.length === 0) {
-                                        handleSearchVoices('');
-                                    }
-                                }}
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    border: '1px dashed #a5b4fc',
-                                    backgroundColor: '#ffffff',
-                                    color: '#4338ca',
-                                    borderRadius: '8px',
-                                    padding: '5px 10px',
-                                    fontSize: '0.78rem',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                }}
-                            >
-                                <Search size={13} />
-                                <span>חיפוש מבין 2,000+ קולות (או הדבקת Voice ID)</span>
-                                {showExplorer ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                            </button>
-
-                            {showExplorer && (
-                                <div
-                                    style={{
-                                        marginTop: '0.65rem',
-                                        padding: '0.75rem',
-                                        backgroundColor: '#ffffff',
-                                        border: '1px solid #e4e4e7',
-                                        borderRadius: '10px',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: '0.55rem',
-                                    }}
-                                >
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-                                        <input
-                                            type="text"
-                                            value={searchQuery}
-                                            onChange={(e) => setSearchQuery(e.target.value)}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'Enter') {
-                                                    e.preventDefault();
-                                                    handleSearchVoices();
-                                                }
-                                            }}
-                                            placeholder="חפש שם קול, ID (למשל en-us-..., advisor, warm)..."
-                                            style={{
-                                                flex: '1 1 200px',
-                                                border: '1px solid #d4d4d8',
-                                                borderRadius: '8px',
-                                                padding: '5px 9px',
-                                                fontSize: '0.8rem',
-                                            }}
-                                        />
-                                        <select
-                                            value={searchGender}
-                                            onChange={(e) => setSearchGender(e.target.value)}
-                                            style={{
-                                                border: '1px solid #d4d4d8',
-                                                borderRadius: '8px',
-                                                padding: '5px 8px',
-                                                fontSize: '0.8rem',
-                                                backgroundColor: '#fff',
-                                            }}
-                                        >
-                                            <option value="">כל המגדרים</option>
-                                            <option value="male">גבר</option>
-                                            <option value="female">אישה</option>
-                                        </select>
-                                        <button
-                                            type="button"
-                                            disabled={searching}
-                                            onClick={() => handleSearchVoices()}
-                                            style={{
-                                                border: 'none',
-                                                backgroundColor: '#4f46e5',
-                                                color: '#ffffff',
-                                                borderRadius: '8px',
-                                                padding: '5px 12px',
-                                                fontSize: '0.8rem',
-                                                fontWeight: 600,
-                                                cursor: 'pointer',
-                                            }}
-                                        >
-                                            {searching ? 'מחפש...' : 'חפש'}
-                                        </button>
-                                        {searchQuery.trim() && (
-                                            <button
-                                                type="button"
-                                                disabled={saving}
-                                                onClick={() =>
-                                                    savePatch(
-                                                        { gemini_live_voice: searchQuery.trim() },
-                                                        `✅ קול "${searchQuery.trim()}" נבחר ונשמר.`
-                                                    )
-                                                }
-                                                style={{
-                                                    border: '1px solid #10b981',
-                                                    backgroundColor: '#ecfdf5',
-                                                    color: '#065f46',
-                                                    borderRadius: '8px',
-                                                    padding: '5px 10px',
-                                                    fontSize: '0.78rem',
-                                                    fontWeight: 600,
-                                                    cursor: 'pointer',
-                                                }}
-                                            >
-                                                השתמש ב-ID שהוקלד
-                                            </button>
-                                        )}
-                                    </div>
-
-                                    <input
-                                        type="text"
-                                        value={testText}
-                                        onChange={(e) => setTestText(e.target.value)}
-                                        placeholder="משפט בדיקה בעברית להאזנה בלייב..."
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#1f2937' }}>
+                                    <Volume2 size={14} color="#4f46e5" />
+                                    <span>קול:</span>
+                                    <select
+                                        value={config.gemini_live_voice}
+                                        disabled={saving}
+                                        onChange={(e) =>
+                                            savePatch(
+                                                { gemini_live_voice: e.target.value },
+                                                `✅ קול Gemini 4 Live עודכן ל-${e.target.value}.`
+                                            )
+                                        }
                                         style={{
-                                            border: '1px solid #e4e4e7',
+                                            border: '1px solid #d4d4d8',
                                             borderRadius: '8px',
-                                            padding: '4px 9px',
-                                            fontSize: '0.78rem',
-                                            color: '#3f3f46',
-                                            backgroundColor: '#fafafa',
-                                        }}
-                                    />
-
-                                    {catalogStats && (
-                                        <div style={{ fontSize: '0.75rem', color: '#71717a' }}>
-                                            נמצאו {catalogStats.matched} קולות מתוך {catalogStats.total} בקטלוג (מוצגים עד 40)
-                                        </div>
-                                    )}
-
-                                    <div
-                                        style={{
-                                            maxHeight: '230px',
-                                            overflowY: 'auto',
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: '6px',
+                                            padding: '4px 8px',
+                                            fontSize: '0.8rem',
+                                            backgroundColor: '#ffffff',
+                                            color: '#111827',
+                                            maxWidth: '215px',
                                         }}
                                     >
-                                        {searching ? (
-                                            <div style={{ padding: '1rem', textAlign: 'center', color: '#71717a', fontSize: '0.8rem' }}>
-                                                טוען קולות מקטלוג Google...
-                                            </div>
-                                        ) : searchResults.length === 0 ? (
-                                            <div style={{ padding: '0.75rem', textAlign: 'center', color: '#71717a', fontSize: '0.8rem' }}>
-                                                לא נמצאו קולות תואמים. נסה מילה באנגלית (למשל warm, advisor, energetic) או הדבק Voice ID ישירות.
-                                            </div>
-                                        ) : (
-                                            searchResults.map((v) => {
-                                                const isActive = config.gemini_live_voice === v.id;
-                                                const isTesting = testingVoiceId === v.id;
-                                                const isPlaying = playingVoiceId === v.id;
-                                                return (
-                                                    <div
-                                                        key={v.id}
-                                                        style={{
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'space-between',
-                                                            gap: '8px',
-                                                            padding: '7px 9px',
-                                                            borderRadius: '8px',
-                                                            border: isActive ? '1px solid #4f46e5' : '1px solid #f4f4f5',
-                                                            backgroundColor: isActive ? '#eef2ff' : '#fafafa',
-                                                        }}
-                                                    >
-                                                        <div style={{ minWidth: 0, flex: 1 }}>
-                                                            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#111827' }}>
-                                                                {v.display_name}{' '}
-                                                                <code style={{ fontSize: '0.73rem', color: '#6b7280', fontWeight: 400 }}>
-                                                                    ({v.id})
-                                                                </code>
-                                                            </div>
-                                                            <div style={{ fontSize: '0.74rem', color: '#52525b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                                {[v.gender, v.pitch, v.accent, v.persona, v.description].filter(Boolean).join(' · ')}
-                                                            </div>
-                                                        </div>
-
-                                                        <div style={{ display: 'flex', gap: '5px', flexShrink: 0 }}>
-                                                            <button
-                                                                type="button"
-                                                                disabled={isTesting}
-                                                                onClick={() => handleTestVoice(v.id)}
-                                                                style={{
-                                                                    display: 'inline-flex',
-                                                                    alignItems: 'center',
-                                                                    gap: '4px',
-                                                                    border: '1px solid #c7d2fe',
-                                                                    backgroundColor: isPlaying ? '#4f46e5' : '#ffffff',
-                                                                    color: isPlaying ? '#ffffff' : '#3730a3',
-                                                                    borderRadius: '6px',
-                                                                    padding: '3px 8px',
-                                                                    fontSize: '0.75rem',
-                                                                    fontWeight: 600,
-                                                                    cursor: 'pointer',
-                                                                }}
-                                                            >
-                                                                {isTesting ? (
-                                                                    <Loader2 size={12} className="animate-spin" />
-                                                                ) : isPlaying ? (
-                                                                    <Square size={11} />
-                                                                ) : (
-                                                                    <Play size={11} />
-                                                                )}
-                                                                <span>{isPlaying ? 'עצור' : 'האזן'}</span>
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                disabled={saving || isActive}
-                                                                onClick={() =>
-                                                                    savePatch(
-                                                                        { gemini_live_voice: v.id },
-                                                                        `✅ הקול "${v.display_name}" (${v.id}) נבחר ונשמר.`
-                                                                    )
-                                                                }
-                                                                style={{
-                                                                    border: 'none',
-                                                                    backgroundColor: isActive ? '#10b981' : '#4f46e5',
-                                                                    color: '#ffffff',
-                                                                    borderRadius: '6px',
-                                                                    padding: '3px 9px',
-                                                                    fontSize: '0.75rem',
-                                                                    fontWeight: 600,
-                                                                    cursor: isActive ? 'default' : 'pointer',
-                                                                }}
-                                                            >
-                                                                {isActive ? 'נבחר ✓' : 'בחר'}
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })
+                                        {hasCustomSelectedVoice && (
+                                            <option value={config.gemini_live_voice}>
+                                                {config.gemini_live_voice} (קול מותאם מהקטלוג)
+                                            </option>
                                         )}
-                                    </div>
+                                        {voices.map((v) => (
+                                            <option key={v.id} value={v.id}>
+                                                {v.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+
+                                <button
+                                    type="button"
+                                    disabled={testingVoiceId === config.gemini_live_voice}
+                                    onClick={() => handleTestVoice(config.gemini_live_voice)}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        border: '1px solid #c7d2fe',
+                                        backgroundColor: playingVoiceId === config.gemini_live_voice ? '#4f46e5' : '#eef2ff',
+                                        color: playingVoiceId === config.gemini_live_voice ? '#ffffff' : '#3730a3',
+                                        borderRadius: '8px',
+                                        padding: '4px 10px',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {testingVoiceId === config.gemini_live_voice ? (
+                                        <Loader2 size={13} className="animate-spin" />
+                                    ) : playingVoiceId === config.gemini_live_voice ? (
+                                        <Square size={12} />
+                                    ) : (
+                                        <Play size={12} />
+                                    )}
+                                    <span>{playingVoiceId === config.gemini_live_voice ? 'עצור' : 'בדוק קול בלייב'}</span>
+                                </button>
+
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#1f2937' }}>
+                                    <Brain size={14} color="#4f46e5" />
+                                    <span>דרגת חשיבה:</span>
+                                    <select
+                                        value={config.thinking_level || 'off'}
+                                        disabled={saving}
+                                        onChange={(e) =>
+                                            savePatch(
+                                                { thinking_level: e.target.value },
+                                                `✅ דרגת החשיבה עודכנה ל-${e.target.value}.`
+                                            )
+                                        }
+                                        style={{
+                                            border: '1px solid #d4d4d8',
+                                            borderRadius: '8px',
+                                            padding: '4px 8px',
+                                            fontSize: '0.8rem',
+                                            backgroundColor: '#ffffff',
+                                            color: '#111827',
+                                        }}
+                                    >
+                                        {thinkingLevels.map((lvl) => (
+                                            <option key={lvl.id} value={lvl.id}>
+                                                {lvl.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const next = !showExplorer;
+                                        setShowExplorer(next);
+                                        if (next && searchResults.length === 0) {
+                                            runVoiceSearch({ append: false });
+                                        }
+                                    }}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        border: '1px dashed #a5b4fc',
+                                        backgroundColor: '#ffffff',
+                                        color: '#4338ca',
+                                        borderRadius: '8px',
+                                        padding: '4px 10px',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <Search size={13} />
+                                    <span>קטלוג 2,000+ קולות</span>
+                                    {showExplorer ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                </button>
+                            </div>
+
+                            {selectedVoiceMeta?.requires_tier3 && (
+                                <div style={{ fontSize: '0.76rem', color: '#b45309', backgroundColor: '#fffbeb', padding: '5px 8px', borderRadius: '6px', border: '1px solid #fde68a' }}>
+                                    שים לב: קול משוכפל ב-Gemini 4 Live דורש Paid Quota Tier 3 בחשבון Google (ב-Tier 2 תחזור שגיאת 1008).
                                 </div>
                             )}
                         </div>
                     </div>
-                </div>
+
+                    {/* Full-width 2,000+ Voice Explorer Panel */}
+                    {showExplorer && (
+                        <div
+                            style={{
+                                marginTop: '1rem',
+                                padding: '1rem',
+                                backgroundColor: '#fafafa',
+                                border: '1px solid #e4e4e7',
+                                borderRadius: '12px',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '0.75rem',
+                                width: '100%',
+                                boxSizing: 'border-box',
+                            }}
+                        >
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                                <input
+                                    type="text"
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            runVoiceSearch({ append: false });
+                                        }
+                                    }}
+                                    placeholder="חפש שם קול, ID (למשל en-us-..., advisor, warm, cheerful)..."
+                                    style={{
+                                        flex: '2 1 240px',
+                                        border: '1px solid #d4d4d8',
+                                        borderRadius: '8px',
+                                        padding: '6px 10px',
+                                        fontSize: '0.82rem',
+                                        backgroundColor: '#ffffff',
+                                    }}
+                                />
+
+                                <select
+                                    value={searchLanguage}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        setSearchLanguage(val);
+                                        runVoiceSearch({ append: false, langOverride: val });
+                                    }}
+                                    style={{
+                                        flex: '1 1 130px',
+                                        border: '1px solid #d4d4d8',
+                                        borderRadius: '8px',
+                                        padding: '6px 8px',
+                                        fontSize: '0.82rem',
+                                        backgroundColor: '#ffffff',
+                                    }}
+                                >
+                                    <option value="">כל השפות</option>
+                                    {facets.languages.map((lang) => (
+                                        <option key={lang} value={lang}>
+                                            {lang}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                <select
+                                    value={searchPersona}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        setSearchPersona(val);
+                                        runVoiceSearch({ append: false, personaOverride: val });
+                                    }}
+                                    style={{
+                                        flex: '1 1 160px',
+                                        border: '1px solid #d4d4d8',
+                                        borderRadius: '8px',
+                                        padding: '6px 8px',
+                                        fontSize: '0.82rem',
+                                        backgroundColor: '#ffffff',
+                                    }}
+                                >
+                                    <option value="">כל הקטגוריות / הסגנונות</option>
+                                    {facets.personas.map((p) => (
+                                        <option key={p} value={p}>
+                                            {p}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                <select
+                                    value={searchGender}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        setSearchGender(val);
+                                        runVoiceSearch({ append: false, genderOverride: val });
+                                    }}
+                                    style={{
+                                        flex: '0 1 110px',
+                                        border: '1px solid #d4d4d8',
+                                        borderRadius: '8px',
+                                        padding: '6px 8px',
+                                        fontSize: '0.82rem',
+                                        backgroundColor: '#ffffff',
+                                    }}
+                                >
+                                    <option value="">כל המגדרים</option>
+                                    <option value="male">גבר</option>
+                                    <option value="female">אישה</option>
+                                </select>
+
+                                <button
+                                    type="button"
+                                    disabled={searching}
+                                    onClick={() => runVoiceSearch({ append: false })}
+                                    style={{
+                                        border: 'none',
+                                        backgroundColor: '#4f46e5',
+                                        color: '#ffffff',
+                                        borderRadius: '8px',
+                                        padding: '6px 14px',
+                                        fontSize: '0.82rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {searching ? 'מחפש...' : 'חפש'}
+                                </button>
+
+                                {searchQuery.trim() && (
+                                    <button
+                                        type="button"
+                                        disabled={saving}
+                                        onClick={() =>
+                                            savePatch(
+                                                { gemini_live_voice: searchQuery.trim() },
+                                                `✅ קול "${searchQuery.trim()}" נבחר ונשמר.`
+                                            )
+                                        }
+                                        style={{
+                                            border: '1px solid #10b981',
+                                            backgroundColor: '#ecfdf5',
+                                            color: '#065f46',
+                                            borderRadius: '8px',
+                                            padding: '6px 10px',
+                                            fontSize: '0.8rem',
+                                            fontWeight: 600,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        השתמש ב-ID שהוקלד
+                                    </button>
+                                )}
+                            </div>
+
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                                <input
+                                    type="text"
+                                    value={testText}
+                                    onChange={(e) => setTestText(e.target.value)}
+                                    placeholder="משפט בדיקה בעברית להאזנה בלייב..."
+                                    style={{
+                                        flex: '1 1 320px',
+                                        border: '1px solid #e4e4e7',
+                                        borderRadius: '8px',
+                                        padding: '5px 10px',
+                                        fontSize: '0.8rem',
+                                        color: '#3f3f46',
+                                        backgroundColor: '#ffffff',
+                                    }}
+                                />
+                                {catalogStats && (
+                                    <div style={{ fontSize: '0.78rem', color: '#52525b', fontWeight: 500 }}>
+                                        מציג {searchResults.length} מתוך {catalogStats.matched} קולות תואמים (סה"כ {catalogStats.total} בקטלוג)
+                                    </div>
+                                )}
+                            </div>
+
+                            <div
+                                style={{
+                                    maxHeight: '360px',
+                                    overflowY: 'auto',
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
+                                    gap: '8px',
+                                    padding: '2px',
+                                }}
+                            >
+                                {searching ? (
+                                    <div style={{ gridColumn: '1 / -1', padding: '1.5rem', textAlign: 'center', color: '#71717a', fontSize: '0.85rem' }}>
+                                        טוען קולות מקטלוג Google...
+                                    </div>
+                                ) : searchResults.length === 0 ? (
+                                    <div style={{ gridColumn: '1 / -1', padding: '1rem', textAlign: 'center', color: '#71717a', fontSize: '0.85rem' }}>
+                                        לא נמצאו קולות תואמים. נסה לנקות מסננים או להדביק Voice ID ישירות.
+                                    </div>
+                                ) : (
+                                    searchResults.map((v) => {
+                                        const isActive = config.gemini_live_voice === v.id;
+                                        const isTesting = testingVoiceId === v.id;
+                                        const isPlaying = playingVoiceId === v.id;
+                                        return (
+                                            <div
+                                                key={v.id}
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'space-between',
+                                                    gap: '8px',
+                                                    padding: '8px 10px',
+                                                    borderRadius: '10px',
+                                                    border: isActive ? '1.5px solid #4f46e5' : '1px solid #e4e4e7',
+                                                    backgroundColor: isActive ? '#eef2ff' : '#ffffff',
+                                                }}
+                                            >
+                                                <div style={{ minWidth: 0, flex: 1 }}>
+                                                    <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                        {v.display_name}{' '}
+                                                        <code style={{ fontSize: '0.72rem', color: '#6b7280', fontWeight: 400 }}>
+                                                            ({v.id})
+                                                        </code>
+                                                    </div>
+                                                    <div style={{ fontSize: '0.74rem', color: '#52525b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                        {[v.language_code, v.gender, v.pitch, v.persona].filter(Boolean).join(' · ')}
+                                                    </div>
+                                                    {v.description && (
+                                                        <div style={{ fontSize: '0.72rem', color: '#71717a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={v.description}>
+                                                            {v.description}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                <div style={{ display: 'flex', gap: '5px', flexShrink: 0 }}>
+                                                    <button
+                                                        type="button"
+                                                        disabled={isTesting}
+                                                        onClick={() => handleTestVoice(v.id)}
+                                                        style={{
+                                                            display: 'inline-flex',
+                                                            alignItems: 'center',
+                                                            gap: '4px',
+                                                            border: '1px solid #c7d2fe',
+                                                            backgroundColor: isPlaying ? '#4f46e5' : '#ffffff',
+                                                            color: isPlaying ? '#ffffff' : '#3730a3',
+                                                            borderRadius: '6px',
+                                                            padding: '4px 8px',
+                                                            fontSize: '0.75rem',
+                                                            fontWeight: 600,
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        {isTesting ? (
+                                                            <Loader2 size={12} className="animate-spin" />
+                                                        ) : isPlaying ? (
+                                                            <Square size={11} />
+                                                        ) : (
+                                                            <Play size={11} />
+                                                        )}
+                                                        <span>{isPlaying ? 'עצור' : 'האזן'}</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={saving || isActive}
+                                                        onClick={() =>
+                                                            savePatch(
+                                                                { gemini_live_voice: v.id },
+                                                                `✅ הקול "${v.display_name}" (${v.id}) נבחר ונשמר.`
+                                                            )
+                                                        }
+                                                        style={{
+                                                            border: 'none',
+                                                            backgroundColor: isActive ? '#10b981' : '#4f46e5',
+                                                            color: '#ffffff',
+                                                            borderRadius: '6px',
+                                                            padding: '4px 9px',
+                                                            fontSize: '0.75rem',
+                                                            fontWeight: 600,
+                                                            cursor: isActive ? 'default' : 'pointer',
+                                                        }}
+                                                    >
+                                                        {isActive ? 'נבחר ✓' : 'בחר'}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+
+                            {hasMore && (
+                                <div style={{ textAlign: 'center', paddingTop: '4px' }}>
+                                    <button
+                                        type="button"
+                                        disabled={loadingMore}
+                                        onClick={() => runVoiceSearch({ append: true })}
+                                        style={{
+                                            border: '1px solid #c7d2fe',
+                                            backgroundColor: '#ffffff',
+                                            color: '#4338ca',
+                                            borderRadius: '8px',
+                                            padding: '6px 18px',
+                                            fontSize: '0.82rem',
+                                            fontWeight: 600,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        {loadingMore ? 'טוען עוד...' : `טען עוד קולות (${catalogStats ? catalogStats.matched - searchResults.length : ''} נותרו)`}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </>
             )}
         </div>
     );
