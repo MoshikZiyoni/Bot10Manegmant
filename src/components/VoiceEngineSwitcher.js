@@ -57,6 +57,7 @@ const DEFAULT_TUNING = {
     first_turn_block_sec: 1.5,
     vad_threshold_frames: 50,
     input_audio_gain: 1.35,
+    silence_repeat_timeout_sec: 10,
 };
 
 const VoiceEngineSwitcher = ({ onNavigateTab }) => {
@@ -631,6 +632,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                                     first_turn_block_sec: Number(config.first_turn_block_sec),
                                                     vad_threshold_frames: Number(config.vad_threshold_frames),
                                                     input_audio_gain: Number(config.input_audio_gain),
+                                                    silence_repeat_timeout_sec: Number(config.silence_repeat_timeout_sec ?? 10),
                                                 },
                                                 '✅ הגדרות ה-VAD וההתפרצויות של Gemini 4 Live נשמרו!'
                                             )
@@ -756,6 +758,20 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                         style={{ border: '1px solid #d4d4d8', borderRadius: '6px', padding: '5px 8px', fontSize: '0.8rem' }}
                                     />
                                     <span style={{ fontSize: '0.72rem', color: '#71717a' }}>1.0 = עוצמה מקורית. מומלץ 1.2–1.5 (גבוה מדי מעוות).</span>
+                                </label>
+
+                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', background: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #e4e4e7' }}>
+                                    <span style={{ fontSize: '0.79rem', fontWeight: 600, color: '#18181b' }}>חזרה על המשפט בשתיקה (שניות)</span>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={120}
+                                        step={1}
+                                        value={config.silence_repeat_timeout_sec ?? 10}
+                                        onChange={(e) => setConfig((prev) => ({ ...prev, silence_repeat_timeout_sec: e.target.value }))}
+                                        style={{ border: '1px solid #d4d4d8', borderRadius: '6px', padding: '5px 8px', fontSize: '0.8rem' }}
+                                    />
+                                    <span style={{ fontSize: '0.72rem', color: '#71717a' }}>0 = כבוי. לאחר X שניות של שתיקה הבוט יגיד "אמרתי" ויחזור על המשפט האחרון פעם אחת לפני ניתוק.</span>
                                 </label>
 
                                 <label style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '6px', background: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #e4e4e7', cursor: 'pointer' }}>

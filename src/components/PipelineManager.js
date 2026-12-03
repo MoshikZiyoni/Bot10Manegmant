@@ -87,6 +87,7 @@ const DEFAULT_CONFIG = {
     },
     limits: {
         silence_end_call_timeout_sec: 20.0,
+        silence_repeat_timeout_sec: 10.0,
         max_call_sec: 600.0,
         skip_turn_checkin_sec: 9.0,
     },
@@ -192,6 +193,11 @@ const FIELD_HELP = {
         what: 'אחרי כמה שניות של דממה מוחלטת משני הצדדים הבוט מנתק את השיחה.',
         up: 'מחכה יותר לפני ניתוק.',
         down: 'מנתק מהר יותר כשהשיחה ננטשת.',
+    },
+    silence_repeat_timeout_sec: {
+        what: 'אחרי כמה שניות של שתיקה הבוט יחזור פעם אחת על המשפט האחרון עם "אמרתי..." (0 לכיבוי).',
+        up: 'מחכה יותר לפני שחוזר על המשפט.',
+        down: 'חוזר על המשפט מהר יותר בשתיקה.',
     },
     max_call_sec: {
         what: 'אורך שיחה מקסימלי בשניות כהגנה משיחות תקועות.',
@@ -1318,6 +1324,7 @@ const PipelineManager = ({ onNavigateTab }) => {
                         {renderNumberControl('llm_pipeline', 'temperature', 'יצירתיות המודל (Temperature)', '', { min: 0, max: 1.5, step: 0.05 })}
                         {renderNumberControl('llm_pipeline', 'max_tokens', 'אורך תשובה מרבי (Tokens)', '', { min: 50, max: 1000, step: 10 })}
                         {renderNumberControl('limits', 'silence_end_call_timeout_sec', 'ניתוק אוטומטי בשתיקה', '', { min: 8, max: 60, step: 1, unit: 's' })}
+                        {renderNumberControl('limits', 'silence_repeat_timeout_sec', 'חזרה על המשפט בשתיקה (0=כבוי)', '', { min: 0, max: 120, step: 1, unit: 's' })}
                         {renderNumberControl('limits', 'max_call_sec', 'אורך שיחה מקסימלי', '', { min: 60, max: 1800, step: 30, unit: 's' })}
                     </div>
 
