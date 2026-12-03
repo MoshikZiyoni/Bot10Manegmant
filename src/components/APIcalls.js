@@ -130,6 +130,23 @@ export const callsApi = {
     return response.data;
   },
 
+  searchGeminiLiveVoices: async (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.append('q', params.q);
+    if (params.gender) qs.append('gender', params.gender);
+    if (params.type) qs.append('type', params.type);
+    if (params.limit) qs.append('limit', String(params.limit));
+    const response = await api.get(`/api/admin/voice-engine/search-voices/?${qs.toString()}`);
+    return response.data;
+  },
+
+  testGeminiLiveVoice: async (payload) => {
+    const response = await api.post('/api/admin/voice-engine/test-voice/', payload, {
+      timeout: 30000,
+    });
+    return response.data;
+  },
+
   getLLMSetting: async () => {
     const response = await api.get('/api/admin/llm-setting/');
     return response.data;
