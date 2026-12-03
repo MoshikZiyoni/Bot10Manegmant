@@ -10,6 +10,7 @@ import LLMModelManager from './LLMModelManager';
 import TTSModelManager from './TTSModelManager';
 import PipelineManager from './PipelineManager';
 import CallAnalysisManager from './CallAnalysisManager';
+import VoiceEngineSwitcher from './VoiceEngineSwitcher';
 
 const AdminDashboard = () => {
     const [activeTab, setActiveTab] = useState('live');
@@ -99,6 +100,8 @@ const AdminDashboard = () => {
                     Monitor active calls, manage user credits, and control system status.
                 </p>
             </div>
+
+            <VoiceEngineSwitcher onNavigateTab={setActiveTab} />
 
             <div style={styles.tabs}>
                 <button

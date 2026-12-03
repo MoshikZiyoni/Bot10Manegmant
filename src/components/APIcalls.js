@@ -120,6 +120,16 @@ export const callsApi = {
     return response.data;
   },
 
+  getVoiceEngineSetting: async () => {
+    const response = await api.get('/api/admin/voice-engine/');
+    return response.data;
+  },
+
+  updateVoiceEngineSetting: async (payload) => {
+    const response = await api.post('/api/admin/voice-engine/update/', payload);
+    return response.data;
+  },
+
   getLLMSetting: async () => {
     const response = await api.get('/api/admin/llm-setting/');
     return response.data;
