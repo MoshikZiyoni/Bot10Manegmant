@@ -13,6 +13,9 @@ import {
     Brain,
     ChevronDown,
     ChevronUp,
+    Sliders,
+    Save,
+    RotateCcw,
 } from 'lucide-react';
 import { callsApi } from './APIcalls';
 
@@ -45,6 +48,17 @@ const DEFAULT_THINKING_LEVELS = [
     { id: 'high', label: 'High (חשיבה עמוקה)' },
 ];
 
+const DEFAULT_TUNING = {
+    start_of_speech_sensitivity: 'START_SENSITIVITY_HIGH',
+    end_of_speech_sensitivity: 'END_SENSITIVITY_HIGH',
+    silence_duration_ms: 450,
+    prefix_padding_ms: 100,
+    allow_barge_in: false,
+    first_turn_block_sec: 1.5,
+    vad_threshold_frames: 50,
+    input_audio_gain: 1.35,
+};
+
 const VoiceEngineSwitcher = ({ onNavigateTab }) => {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -53,7 +67,9 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
         gemini_live_model: 'models/gemini-4-live',
         gemini_live_voice: 'Charon',
         thinking_level: 'off',
+        ...DEFAULT_TUNING,
     });
+    const [showTuning, setShowTuning] = useState(false);
     const [voices, setVoices] = useState(DEFAULT_VOICES);
     const [thinkingLevels, setThinkingLevels] = useState(DEFAULT_THINKING_LEVELS);
     const [pipelineSummary, setPipelineSummary] = useState({});
@@ -517,6 +533,28 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                     <span>קטלוג 2,000+ קולות</span>
                                     {showExplorer ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                                 </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setShowTuning((v) => !v)}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        border: '1px solid #d4d4d8',
+                                        backgroundColor: showTuning ? '#eef2ff' : '#ffffff',
+                                        color: showTuning ? '#3730a3' : '#27272a',
+                                        borderRadius: '8px',
+                                        padding: '4px 10px',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <Sliders size={13} />
+                                    <span>כוונון VAD והתפרצויות</span>
+                                    {showTuning ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                </button>
                             </div>
 
                             {selectedVoiceMeta?.requires_tier3 && (
@@ -526,6 +564,214 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                             )}
                         </div>
                     </div>
+
+                    {/* Full-width Gemini 4 Live VAD / Barge-In / Gain Tuning Panel */}
+                    {showTuning && (
+                        <div
+                            style={{
+                                marginTop: '1rem',
+                                padding: '1rem 1.15rem',
+                                backgroundColor: '#fafafa',
+                                border: '1px solid #e4e4e7',
+                                borderRadius: '12px',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '0.9rem',
+                                width: '100%',
+                                boxSizing: 'border-box',
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                                <div>
+                                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#111827' }}>
+                                        כוונון מתקדם ל-Gemini 4 Live (VAD, התפרצויות ושמע נכנס)
+                                    </div>
+                                    <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
+                                        התאמת רגישות זיהוי דיבור, המתנת שתיקה, חסימות והגברת קו הלקוח.
+                                    </div>
+                                </div>
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                    <button
+                                        type="button"
+                                        disabled={saving}
+                                        onClick={() =>
+                                            savePatch(
+                                                { ...DEFAULT_TUNING },
+                                                '✅ כוונון Gemini 4 Live אופס לברירת המחדל.'
+                                            )
+                                        }
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '5px',
+                                            border: '1px solid #d4d4d8',
+                                            backgroundColor: '#ffffff',
+                                            color: '#3f3f46',
+                                            borderRadius: '8px',
+                                            padding: '5px 11px',
+                                            fontSize: '0.78rem',
+                                            fontWeight: 600,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <RotateCcw size={13} />
+                                        <span>אפס לברירת מחדל</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={saving}
+                                        onClick={() =>
+                                            savePatch(
+                                                {
+                                                    start_of_speech_sensitivity: config.start_of_speech_sensitivity,
+                                                    end_of_speech_sensitivity: config.end_of_speech_sensitivity,
+                                                    silence_duration_ms: Number(config.silence_duration_ms),
+                                                    prefix_padding_ms: Number(config.prefix_padding_ms),
+                                                    allow_barge_in: Boolean(config.allow_barge_in),
+                                                    first_turn_block_sec: Number(config.first_turn_block_sec),
+                                                    vad_threshold_frames: Number(config.vad_threshold_frames),
+                                                    input_audio_gain: Number(config.input_audio_gain),
+                                                },
+                                                '✅ הגדרות ה-VAD וההתפרצויות של Gemini 4 Live נשמרו!'
+                                            )
+                                        }
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '5px',
+                                            border: 'none',
+                                            backgroundColor: '#4f46e5',
+                                            color: '#ffffff',
+                                            borderRadius: '8px',
+                                            padding: '5px 13px',
+                                            fontSize: '0.78rem',
+                                            fontWeight: 600,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <Save size={13} />
+                                        <span>שמור כוונון</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div
+                                style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+                                    gap: '0.75rem',
+                                }}
+                            >
+                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', background: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #e4e4e7' }}>
+                                    <span style={{ fontSize: '0.79rem', fontWeight: 600, color: '#18181b' }}>רגישות תחילת דיבור (start_of_speech_sensitivity)</span>
+                                    <select
+                                        value={config.start_of_speech_sensitivity || 'START_SENSITIVITY_HIGH'}
+                                        onChange={(e) => setConfig((prev) => ({ ...prev, start_of_speech_sensitivity: e.target.value }))}
+                                        style={{ border: '1px solid #d4d4d8', borderRadius: '6px', padding: '5px 8px', fontSize: '0.8rem', background: '#fff' }}
+                                    >
+                                        <option value="START_SENSITIVITY_HIGH">גבוהה (מזהה דיבור מיד)</option>
+                                        <option value="START_SENSITIVITY_LOW">נמוכה (מסנן רעשי רקע)</option>
+                                    </select>
+                                    <span style={{ fontSize: '0.72rem', color: '#71717a' }}>כדאי להוריד לנמוכה אם יש רעשי רקע בקו.</span>
+                                </label>
+
+                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', background: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #e4e4e7' }}>
+                                    <span style={{ fontSize: '0.79rem', fontWeight: 600, color: '#18181b' }}>רגישות סיום דיבור (end_of_speech_sensitivity)</span>
+                                    <select
+                                        value={config.end_of_speech_sensitivity || 'END_SENSITIVITY_HIGH'}
+                                        onChange={(e) => setConfig((prev) => ({ ...prev, end_of_speech_sensitivity: e.target.value }))}
+                                        style={{ border: '1px solid #d4d4d8', borderRadius: '6px', padding: '5px 8px', fontSize: '0.8rem', background: '#fff' }}
+                                    >
+                                        <option value="END_SENSITIVITY_HIGH">גבוהה (סוגר תור מהר)</option>
+                                        <option value="END_SENSITIVITY_LOW">נמוכה (סבלני להפסקות)</option>
+                                    </select>
+                                    <span style={{ fontSize: '0.72rem', color: '#71717a' }}>קובע כמה מהר גוגל מחליט שהלקוח סיים משפט.</span>
+                                </label>
+
+                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', background: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #e4e4e7' }}>
+                                    <span style={{ fontSize: '0.79rem', fontWeight: 600, color: '#18181b' }}>המתנת שתיקה (silence_duration_ms)</span>
+                                    <input
+                                        type="number"
+                                        min={200}
+                                        max={2000}
+                                        step={50}
+                                        value={config.silence_duration_ms ?? 450}
+                                        onChange={(e) => setConfig((prev) => ({ ...prev, silence_duration_ms: e.target.value }))}
+                                        style={{ border: '1px solid #d4d4d8', borderRadius: '6px', padding: '5px 8px', fontSize: '0.8rem' }}
+                                    />
+                                    <span style={{ fontSize: '0.72rem', color: '#71717a' }}>200–2000ms. מומלץ 500–650ms לשיחה מאוזנת.</span>
+                                </label>
+
+                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', background: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #e4e4e7' }}>
+                                    <span style={{ fontSize: '0.79rem', fontWeight: 600, color: '#18181b' }}>ריפוד תחילת מילה (prefix_padding_ms)</span>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={500}
+                                        step={25}
+                                        value={config.prefix_padding_ms ?? 100}
+                                        onChange={(e) => setConfig((prev) => ({ ...prev, prefix_padding_ms: e.target.value }))}
+                                        style={{ border: '1px solid #d4d4d8', borderRadius: '6px', padding: '5px 8px', fontSize: '0.8rem' }}
+                                    />
+                                    <span style={{ fontSize: '0.72rem', color: '#71717a' }}>0–500ms. מונע חיתוך של האות הראשונה בדיבור.</span>
+                                </label>
+
+                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', background: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #e4e4e7' }}>
+                                    <span style={{ fontSize: '0.79rem', fontWeight: 600, color: '#18181b' }}>חסימת פתיחת שיחה (שניות)</span>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={8}
+                                        step={0.5}
+                                        value={config.first_turn_block_sec ?? 1.5}
+                                        onChange={(e) => setConfig((prev) => ({ ...prev, first_turn_block_sec: e.target.value }))}
+                                        style={{ border: '1px solid #d4d4d8', borderRadius: '6px', padding: '5px 8px', fontSize: '0.8rem' }}
+                                    />
+                                    <span style={{ fontSize: '0.72rem', color: '#71717a' }}>זמן חסימת קלט בתחילת השיחה בזמן ה-"היי".</span>
+                                </label>
+
+                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', background: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #e4e4e7' }}>
+                                    <span style={{ fontSize: '0.79rem', fontWeight: 600, color: '#18181b' }}>סף פריימים לקטיעה ({((Number(config.vad_threshold_frames) || 50) * 0.02).toFixed(2)}s)</span>
+                                    <input
+                                        type="number"
+                                        min={5}
+                                        max={150}
+                                        step={5}
+                                        value={config.vad_threshold_frames ?? 50}
+                                        onChange={(e) => setConfig((prev) => ({ ...prev, vad_threshold_frames: e.target.value }))}
+                                        style={{ border: '1px solid #d4d4d8', borderRadius: '6px', padding: '5px 8px', fontSize: '0.8rem' }}
+                                    />
+                                    <span style={{ fontSize: '0.72rem', color: '#71717a' }}>5–150 פריימים (כל פריים = 20ms). פעיל כשהתפרצות מופעלת.</span>
+                                </label>
+
+                                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', background: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #e4e4e7' }}>
+                                    <span style={{ fontSize: '0.79rem', fontWeight: 600, color: '#18181b' }}>הגברת שמע לקוח (Input Gain)</span>
+                                    <input
+                                        type="number"
+                                        min={0.5}
+                                        max={3.0}
+                                        step={0.1}
+                                        value={config.input_audio_gain ?? 1.35}
+                                        onChange={(e) => setConfig((prev) => ({ ...prev, input_audio_gain: e.target.value }))}
+                                        style={{ border: '1px solid #d4d4d8', borderRadius: '6px', padding: '5px 8px', fontSize: '0.8rem' }}
+                                    />
+                                    <span style={{ fontSize: '0.72rem', color: '#71717a' }}>1.0 = עוצמה מקורית. מומלץ 1.2–1.5 (גבוה מדי מעוות).</span>
+                                </label>
+
+                                <label style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '6px', background: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #e4e4e7', cursor: 'pointer' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <input
+                                            type="checkbox"
+                                            checked={Boolean(config.allow_barge_in)}
+                                            onChange={(e) => setConfig((prev) => ({ ...prev, allow_barge_in: e.target.checked }))}
+                                        />
+                                        <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#18181b' }}>אפשר התפרצות לקוח (Barge-In)</span>
+                                    </div>
+                                    <span style={{ fontSize: '0.72rem', color: '#71717a' }}>כשהוא כבוי הבוט מסיים משפט בלי להיקטע; כשהוא דלוק הלקוח יכול לעצור את הבוט באמצע.</span>
+                                </label>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Full-width 2,000+ Voice Explorer Panel */}
                     {showExplorer && (
