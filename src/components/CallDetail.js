@@ -14,7 +14,8 @@ import {
   Play,
   ArrowDown,
   Sparkles,
-  Type
+  Type,
+  Download
 } from 'lucide-react';
 import axios from 'axios';
 import CallIntelligenceCard from './CallIntelligenceCard';
@@ -367,16 +368,57 @@ function CallDetail() {
       </div>
 
       <div className="call-summary-container" style={{ marginBottom: '1.5rem' }}>
-        <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Volume2 size={20} color="#1c7d95" />
-          Record
-        </h3>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '0.5rem' }}>
+          <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+            <Volume2 size={20} color="#1c7d95" />
+            Record
+          </h3>
+          {proxiedAudioUrl && (
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const apiKey = process.env.REACT_APP_BACKEND_API_KEY;
+                  const resp = await axios.get(proxiedAudioUrl, {
+                    responseType: 'blob',
+                    headers: apiKey ? { 'X-API-Key': apiKey } : {},
+                  });
+                  const blobUrl = URL.createObjectURL(resp.data);
+                  const a = document.createElement('a');
+                  a.href = blobUrl;
+                  a.download = `call_${call.id}.mp3`;
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+                } catch (err) {
+                  console.error('Download recording failed:', err);
+                }
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                border: '1px solid #1c7d95',
+                backgroundColor: '#f0fdfa',
+                color: '#0f766e',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <Download size={15} />
+              <span>הורד הקלטה (MP3)</span>
+            </button>
+          )}
+        </div>
         <div className="call-summary-content">
           {proxiedAudioUrl ? (
             <audio
               ref={audioRef}
               controls
-              controlsList="nodownload"
               src={proxiedAudioUrl}
               onLoadedMetadata={(e) => setAudioDuration(e.target.duration || 0)}
               onTimeUpdate={handleTimeUpdate}
