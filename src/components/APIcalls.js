@@ -23,6 +23,9 @@ export const callsApi = {
     if (filters.status) params.append('status', filters.status);
     if (filters.search) params.append('search', filters.search);
     if (filters.has_offer) params.append('has_offer', filters.has_offer);
+    if (filters.is_favorite) params.append('is_favorite', filters.is_favorite);
+    if (filters.min_score !== undefined && filters.min_score !== '') params.append('min_score', filters.min_score);
+    if (filters.max_score !== undefined && filters.max_score !== '') params.append('max_score', filters.max_score);
 
 
     const response = await api.get(`/api/calls/?${params.toString()}`);
@@ -34,6 +37,13 @@ export const callsApi = {
   //   const response = await api.get(`/api/calls/${callId}/`);
   //   return response.data;
   // },
+
+  // Toggle or set favorite status on a call
+  toggleFavorite: async (callId, isFavorite) => {
+    const body = typeof isFavorite === 'boolean' ? { is_favorite: isFavorite } : {};
+    const response = await api.post(`/api/calls/${callId}/favorite/`, body);
+    return response.data;
+  },
 
   // Get call statistics
   getCallStats: async () => {

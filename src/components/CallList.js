@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 // The user's code uses Link, but in this environment, a standard <a> tag is used for navigation.
 // import { Link } from 'react-router-dom';
-import { PhoneIncoming, PhoneOutgoing, Search, Filter, Download, ChevronDown, Loader2, ArrowUp, ArrowDown, CalendarClock, Clock, X, AlertTriangle } from 'lucide-react'; // Import ArrowUp and ArrowDown
+import { PhoneIncoming, PhoneOutgoing, Search, Filter, Download, ChevronDown, Loader2, ArrowUp, ArrowDown, CalendarClock, Clock, X, AlertTriangle, Star } from 'lucide-react'; // Import ArrowUp and ArrowDown
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { followUpApi } from './APIcalls';
@@ -21,22 +21,26 @@ const CallList = () => {
     const customDaysTimeout = useRef();
     const [exporting, setExporting] = useState(false);
     const baseURL = process.env.REACT_APP_API_URL || 'http://localhost:8000';
+    const defaultFilters = {
+        direction: '',
+        status: '',
+        search: '',
+        has_offer: '',
+        created_within_days: '',
+        is_favorite: '',
+        min_score: '',
+        max_score: ''
+    };
     const [filters, setFilters] = useState(() => {
         try {
             const storedFilters = sessionStorage.getItem('callList_filters');
             if (storedFilters) {
-                return JSON.parse(storedFilters);
+                return { ...defaultFilters, ...JSON.parse(storedFilters) };
             }
         } catch (e) {
             console.error('Error parsing stored filters:', e);
         }
-        return {
-            direction: '',
-            status: '',
-            search: '',
-            has_offer: '',
-            created_within_days: ''
-        };
+        return defaultFilters;
     });
     const [showFilters, setShowFilters] = useState(() => {
         try {
@@ -234,14 +238,14 @@ const CallList = () => {
 
     useEffect(() => {
         fetchCalls();
-    }, [page, filters.direction, filters.status, filters.created_within_days, sortOrder]); // Add sortOrder to dependencies
+    }, [page, filters.direction, filters.status, filters.created_within_days, filters.is_favorite, sortOrder]); // Add sortOrder to dependencies
 
     useEffect(() => {
         const timeoutId = setTimeout(() => {
             fetchCalls();
         }, 500);
         return () => clearTimeout(timeoutId);
-    }, [filters.search, filters.has_offer]);
+    }, [filters.search, filters.has_offer, filters.min_score, filters.max_score]);
 
     useEffect(() => {
         sessionStorage.setItem('callList_page', page);
@@ -274,6 +278,9 @@ const CallList = () => {
             if (filters.status) params.append('status', filters.status);
             if (filters.search) params.append('search', filters.search);
             if (filters.has_offer) params.append('has_offer', filters.has_offer);
+            if (filters.is_favorite) params.append('is_favorite', filters.is_favorite);
+            if (filters.min_score !== '' && filters.min_score !== undefined) params.append('min_score', filters.min_score);
+            if (filters.max_score !== '' && filters.max_score !== undefined) params.append('max_score', filters.max_score);
             if (filters.created_within_days && filters.created_within_days !== 'custom') {
                 params.append('created_within_days', filters.created_within_days);
             }
@@ -313,13 +320,44 @@ const CallList = () => {
         }
     };
 
+    const handleToggleFavoriteFilter = () => {
+        setFilters(prev => ({
+            ...prev,
+            is_favorite: prev.is_favorite === 'true' ? '' : 'true'
+        }));
+        setPage(1);
+    };
+
+    const handleScorePreset = (minVal, maxVal) => {
+        const isSame = String(filters.min_score || '') === String(minVal) && String(filters.max_score || '') === String(maxVal);
+        setFilters(prev => ({
+            ...prev,
+            min_score: isSame ? '' : String(minVal),
+            max_score: isSame ? '' : String(maxVal)
+        }));
+        setPage(1);
+    };
+
+    const handleToggleFavorite = async (callId, nextValue) => {
+        setCalls(prev => prev.map(c => c.id === callId ? { ...c, is_favorite: nextValue } : c));
+        try {
+            await axios.post(`${baseURL}/api/calls/${callId}/favorite/`, { is_favorite: nextValue });
+        } catch (err) {
+            console.error('Error toggling favorite:', err);
+            setCalls(prev => prev.map(c => c.id === callId ? { ...c, is_favorite: !nextValue } : c));
+        }
+    };
+
     const handleClearFilters = () => {
         const emptyFilters = {
             direction: '',
             status: '',
             search: '',
             has_offer: '',
-            created_within_days: ''
+            created_within_days: '',
+            is_favorite: '',
+            min_score: '',
+            max_score: ''
         };
         setFilters(emptyFilters);
         setPage(1);
@@ -353,6 +391,9 @@ const CallList = () => {
         if (filters.status) params.append('status', filters.status);
         if (filters.search) params.append('search', filters.search);
         if (filters.has_offer) params.append('has_offer', filters.has_offer);
+        if (filters.is_favorite) params.append('is_favorite', filters.is_favorite);
+        if (filters.min_score !== '' && filters.min_score !== undefined) params.append('min_score', filters.min_score);
+        if (filters.max_score !== '' && filters.max_score !== undefined) params.append('max_score', filters.max_score);
         if (filters.created_within_days && filters.created_within_days !== 'custom') {
             params.append('created_within_days', filters.created_within_days);
         }
@@ -496,6 +537,25 @@ const CallList = () => {
                         <Search size={18} style={styles.searchInputIcon} />
                         <input style={styles.searchInputEl} type="text" placeholder="Search by phone number..." name="search" value={filters.search} onChange={handleFilterChange} />
                     </div>
+                    <button
+                        type="button"
+                        style={{
+                            ...styles.filterButton,
+                            backgroundColor: filters.is_favorite === 'true' ? '#fffbeb' : 'transparent',
+                            borderColor: filters.is_favorite === 'true' ? '#f59e0b' : brandColors.accentBlue,
+                            color: filters.is_favorite === 'true' ? '#b45309' : brandColors.darkBlue,
+                            fontWeight: filters.is_favorite === 'true' ? '600' : 'normal',
+                        }}
+                        onClick={handleToggleFavoriteFilter}
+                        title="הצג שיחות מועדפות בלבד"
+                    >
+                        <Star
+                            size={16}
+                            fill={filters.is_favorite === 'true' ? '#f59e0b' : 'none'}
+                            color={filters.is_favorite === 'true' ? '#f59e0b' : brandColors.darkBlue}
+                        />
+                        מועדפים
+                    </button>
                     <button style={styles.filterButton} onClick={() => setShowFilters(!showFilters)}>
                         <Filter size={16} /> Filters <ChevronDown size={16} style={{ transform: showFilters ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
                     </button>
@@ -545,6 +605,61 @@ const CallList = () => {
                                 onChange={handleFilterChange}
                             />
                         </div>
+                        <div style={styles.filterGroup}>
+                            <label style={styles.filterLabel}>ציון שיחה (0-100)</label>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    style={{ ...styles.filterSelect, width: '100%' }}
+                                    name="min_score"
+                                    placeholder="מ- (למשל 70)"
+                                    value={filters.min_score ?? ''}
+                                    onChange={handleFilterChange}
+                                />
+                                <span style={{ color: '#94a3b8', fontWeight: 600 }}>–</span>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    style={{ ...styles.filterSelect, width: '100%' }}
+                                    name="max_score"
+                                    placeholder="עד (100)"
+                                    value={filters.max_score ?? ''}
+                                    onChange={handleFilterChange}
+                                />
+                            </div>
+                            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
+                                {[
+                                    { label: '70+', min: '70', max: '' },
+                                    { label: '80+', min: '80', max: '' },
+                                    { label: '90+', min: '90', max: '' },
+                                    { label: '<50', min: '', max: '49' },
+                                ].map((preset) => {
+                                    const active = String(filters.min_score || '') === preset.min && String(filters.max_score || '') === preset.max;
+                                    return (
+                                        <button
+                                            key={preset.label}
+                                            type="button"
+                                            onClick={() => handleScorePreset(preset.min, preset.max)}
+                                            style={{
+                                                padding: '3px 9px',
+                                                borderRadius: '999px',
+                                                fontSize: '0.75rem',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                                border: active ? `1px solid ${brandColors.darkBlue}` : '1px solid #cbd5e1',
+                                                backgroundColor: active ? brandColors.darkBlue : '#f8fafc',
+                                                color: active ? '#fff' : brandColors.darkBlue,
+                                            }}
+                                        >
+                                            {preset.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
                     </div>
                 )}
             </div>
@@ -582,6 +697,9 @@ const CallList = () => {
                                     style={{ cursor: 'pointer', width: '16px', height: '16px' }}
                                 />
                             </th>
+                            <th style={{ ...styles.tableTh, width: '44px', textAlign: 'center' }} title="מועדפים">
+                                <Star size={15} />
+                            </th>
                             <th style={styles.tableTh}>Phone Number</th><th style={styles.tableTh}>Direction</th>
                             <th style={styles.tableTh}>Status</th><th style={styles.tableTh}>Duration</th>
                             <th style={styles.tableTh}>
@@ -614,6 +732,28 @@ const CallList = () => {
                                             onChange={() => handleSelectCall(call.id)}
                                             style={{ cursor: 'pointer', width: '16px', height: '16px' }}
                                         />
+                                    </td>
+                                    <td style={{ ...styles.tableTd, textAlign: 'center' }}>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleToggleFavorite(call.id, !call.is_favorite)}
+                                            title={call.is_favorite ? 'הסר ממועדפים' : 'הוסף למועדפים'}
+                                            style={{
+                                                background: 'transparent',
+                                                border: 'none',
+                                                cursor: 'pointer',
+                                                padding: '4px',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                            }}
+                                        >
+                                            <Star
+                                                size={18}
+                                                fill={call.is_favorite ? '#f59e0b' : 'none'}
+                                                color={call.is_favorite ? '#f59e0b' : '#cbd5e1'}
+                                            />
+                                        </button>
                                     </td>
                                     <td style={{
                                         ...styles.tableTd,

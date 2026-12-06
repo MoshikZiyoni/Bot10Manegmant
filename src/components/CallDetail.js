@@ -15,7 +15,8 @@ import {
   ArrowDown,
   Sparkles,
   Type,
-  Download
+  Download,
+  Star
 } from 'lucide-react';
 import axios from 'axios';
 import CallIntelligenceCard from './CallIntelligenceCard';
@@ -42,6 +43,7 @@ function CallDetail() {
   const [activeTurnIndex, setActiveTurnIndex] = useState(-1);
   const [currentTime, setCurrentTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
+  const [togglingFavorite, setTogglingFavorite] = useState(false);
 
   const audioRef = useRef(null);
   const timelineRef = useRef(null);
@@ -233,6 +235,21 @@ function CallDetail() {
     syncActiveTurnFromTime(e.target.currentTime);
   };
 
+  const handleToggleFavorite = async () => {
+    if (!call || togglingFavorite) return;
+    const nextValue = !call.is_favorite;
+    setTogglingFavorite(true);
+    setCall(prev => prev ? { ...prev, is_favorite: nextValue } : prev);
+    try {
+      await axios.post(`${baseURL}/api/calls/${call.id}/favorite/`, { is_favorite: nextValue });
+    } catch (err) {
+      console.error('Error toggling favorite:', err);
+      setCall(prev => prev ? { ...prev, is_favorite: !nextValue } : prev);
+    } finally {
+      setTogglingFavorite(false);
+    }
+  };
+
   if (loading) {
     return <div className="loading">Loading call details...</div>;
   }
@@ -336,8 +353,36 @@ function CallDetail() {
               </>
             )}
           </div>
-          <div className={`call-status status-${call.status}`}>
-            {call.status.replace('_', ' ')}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <button
+              type="button"
+              onClick={handleToggleFavorite}
+              disabled={togglingFavorite}
+              title={call.is_favorite ? 'הסר ממועדפים' : 'הוסף למועדפים'}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: '999px',
+                border: call.is_favorite ? '1px solid #f59e0b' : '1px solid #cbd5e1',
+                backgroundColor: call.is_favorite ? '#fffbeb' : '#ffffff',
+                color: call.is_favorite ? '#b45309' : '#475569',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                cursor: togglingFavorite ? 'wait' : 'pointer',
+              }}
+            >
+              <Star
+                size={16}
+                fill={call.is_favorite ? '#f59e0b' : 'none'}
+                color={call.is_favorite ? '#f59e0b' : '#64748b'}
+              />
+              <span>{call.is_favorite ? 'במועדפים' : 'סמן כמועדף'}</span>
+            </button>
+            <div className={`call-status status-${call.status}`}>
+              {call.status.replace('_', ' ')}
+            </div>
           </div>
         </div>
 
