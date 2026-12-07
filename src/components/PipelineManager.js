@@ -87,7 +87,9 @@ const DEFAULT_CONFIG = {
     },
     limits: {
         silence_end_call_timeout_sec: 20.0,
-        silence_repeat_timeout_sec: 10.0,
+        silence_reprompt_sec: 8.0,
+        silence_reprompt_prefix: 'אמרתי,',
+        silence_reprompt_max_retries: 1,
         max_call_sec: 600.0,
         skip_turn_checkin_sec: 9.0,
     },
@@ -194,10 +196,20 @@ const FIELD_HELP = {
         up: 'מחכה יותר לפני ניתוק.',
         down: 'מנתק מהר יותר כשהשיחה ננטשת.',
     },
-    silence_repeat_timeout_sec: {
-        what: 'אחרי כמה שניות של שתיקה הבוט יחזור פעם אחת על המשפט האחרון עם "אמרתי..." (0 לכיבוי).',
-        up: 'מחכה יותר לפני שחוזר על המשפט.',
-        down: 'חוזר על המשפט מהר יותר בשתיקה.',
+    silence_reprompt_sec: {
+        what: 'אחרי כמה שניות של שתיקה מהלקוח הבוט פונה שוב וחוזר על המשפט האחרון עם הקידומת (0 מכבה).',
+        up: 'מחכה יותר זמן לפני פנייה חוזרת.',
+        down: 'פונה מהר יותר אם הלקוח שותק.',
+    },
+    silence_reprompt_prefix: {
+        what: 'קידומת שמתווספת לפני המשפט החוזר בשתיקה (למשל "אמרתי," -> "אמרתי, היי, שלום, עם מי אני מדבר?").',
+        up: 'טקסט מותאם אישית לפני חזרה על המשפט.',
+        down: 'השאר ריק כדי לחזור על המשפט בדיוק כפי שנאמר.',
+    },
+    silence_reprompt_max_retries: {
+        what: 'כמה פעמים הבוט יפנה שוב בשתיקה לפני ניתוק אוטומטי.',
+        up: 'מאפשר יותר ניסיונות פנייה חוזרת.',
+        down: 'ניסיון אחד בלבד (מומלץ).',
     },
     max_call_sec: {
         what: 'אורך שיחה מקסימלי בשניות כהגנה משיחות תקועות.',
@@ -1324,7 +1336,33 @@ const PipelineManager = ({ onNavigateTab }) => {
                         {renderNumberControl('llm_pipeline', 'temperature', 'יצירתיות המודל (Temperature)', '', { min: 0, max: 1.5, step: 0.05 })}
                         {renderNumberControl('llm_pipeline', 'max_tokens', 'אורך תשובה מרבי (Tokens)', '', { min: 50, max: 1000, step: 10 })}
                         {renderNumberControl('limits', 'silence_end_call_timeout_sec', 'ניתוק אוטומטי בשתיקה', '', { min: 8, max: 60, step: 1, unit: 's' })}
-                        {renderNumberControl('limits', 'silence_repeat_timeout_sec', 'חזרה על המשפט בשתיקה (0=כבוי)', '', { min: 0, max: 120, step: 1, unit: 's' })}
+                        {renderNumberControl('limits', 'silence_reprompt_sec', 'פנייה חוזרת בשתיקה (0=כבוי)', '', { min: 0, max: 30, step: 1, unit: 's' })}
+                        {renderNumberControl('limits', 'silence_reprompt_max_retries', 'מספר ניסיונות פנייה חוזרת', '', { min: 0, max: 3, step: 1 })}
+                        {(() => {
+                            const prefixVal = config.limits?.silence_reprompt_prefix ?? 'אמרתי,';
+                            const prefixDef = envDefaults.limits?.silence_reprompt_prefix ?? 'אמרתי,';
+                            const isModified = String(prefixVal) !== String(prefixDef);
+                            return (
+                                <div style={el.fieldCard(isModified)}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                                            <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#18181b' }}>קידומת לפנייה חוזרת</span>
+                                            <InfoTip helpKey="silence_reprompt_prefix" defaultVal={prefixDef} />
+                                        </div>
+                                    </div>
+                                    <input
+                                        type="text"
+                                        value={prefixVal}
+                                        onChange={(e) => updateSection('limits', { silence_reprompt_prefix: e.target.value })}
+                                        placeholder="למשל: אמרתי,"
+                                        style={{ ...el.input, width: '100%', padding: '6px 10px', fontSize: '0.84rem', direction: 'rtl' }}
+                                    />
+                                    <span style={{ fontSize: '0.73rem', color: isModified ? '#b45309' : '#71717a', fontWeight: isModified ? 600 : 400 }}>
+                                        {isModified ? `שונה (ברירת מחדל: "${prefixDef}")` : `ברירת מחדל: "${prefixDef}"`}
+                                    </span>
+                                </div>
+                            );
+                        })()}
                         {renderNumberControl('limits', 'max_call_sec', 'אורך שיחה מקסימלי', '', { min: 60, max: 1800, step: 30, unit: 's' })}
                     </div>
 
