@@ -16,7 +16,9 @@ import {
   Sparkles,
   Type,
   Download,
-  Star
+  Star,
+  Copy,
+  Check
 } from 'lucide-react';
 import axios from 'axios';
 import CallIntelligenceCard from './CallIntelligenceCard';
@@ -44,6 +46,7 @@ function CallDetail() {
   const [currentTime, setCurrentTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
   const [togglingFavorite, setTogglingFavorite] = useState(false);
+  const [copiedSid, setCopiedSid] = useState(false);
 
   const audioRef = useRef(null);
   const timelineRef = useRef(null);
@@ -407,7 +410,36 @@ function CallDetail() {
           </div>
           <div className="meta-item">
             <span className="meta-label">Call SID:</span>
-            <span className="meta-value">{call.call_sid || 'N/A'}</span>
+            <span className="meta-value" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span>{call.call_sid || 'N/A'}</span>
+              {call.call_sid && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(call.call_sid).catch(() => {});
+                    setCopiedSid(true);
+                    setTimeout(() => setCopiedSid(false), 1800);
+                  }}
+                  title="העתק Call SID"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '2px 8px',
+                    borderRadius: '6px',
+                    border: '1px solid #cbd5e1',
+                    backgroundColor: copiedSid ? '#ecfdf5' : '#f8fafc',
+                    color: copiedSid ? '#047857' : '#334155',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {copiedSid ? <Check size={13} /> : <Copy size={13} />}
+                  <span>{copiedSid ? 'הועתק' : 'העתק'}</span>
+                </button>
+              )}
+            </span>
           </div>
         </div>
       </div>

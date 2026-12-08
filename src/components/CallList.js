@@ -535,7 +535,7 @@ const CallList = () => {
                 <div style={styles.topControls}>
                     <div style={styles.searchInput}>
                         <Search size={18} style={styles.searchInputIcon} />
-                        <input style={styles.searchInputEl} type="text" placeholder="Search by phone number..." name="search" value={filters.search} onChange={handleFilterChange} />
+                        <input style={styles.searchInputEl} type="text" placeholder="חיפוש לפי מספר טלפון או Call SID..." name="search" value={filters.search} onChange={handleFilterChange} />
                     </div>
                     <button
                         type="button"
