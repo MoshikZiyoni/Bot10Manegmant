@@ -384,7 +384,7 @@ function CallDetail() {
               <span>{call.is_favorite ? 'במועדפים' : 'סמן כמועדף'}</span>
             </button>
             <div className={`call-status status-${call.status}`}>
-              {call.status.replace('_', ' ')}
+              {call.status.replace(/_/g, ' ')}
             </div>
           </div>
         </div>
@@ -441,6 +441,22 @@ function CallDetail() {
               )}
             </span>
           </div>
+          {(call.hangup_cause || call.hangup_source || call.sip_hangup_cause) && (
+            <>
+              <div className="meta-item">
+                <span className="meta-label">Hangup Cause:</span>
+                <span className="meta-value">{call.hangup_cause ? call.hangup_cause.replace(/_/g, ' ') : 'N/A'}</span>
+              </div>
+              <div className="meta-item">
+                <span className="meta-label">Hangup Source:</span>
+                <span className="meta-value">{call.hangup_source || 'N/A'}</span>
+              </div>
+              <div className="meta-item">
+                <span className="meta-label">SIP Code:</span>
+                <span className="meta-value">{call.sip_hangup_cause || 'N/A'}</span>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -512,6 +528,22 @@ function CallDetail() {
           ) : (
             <p className="no-summary">No recording available for this call.</p>
           )}
+          {(call.hangup_cause || call.hangup_source || call.sip_hangup_cause) && (
+            <>
+              <div className="meta-item">
+                <span className="meta-label">Hangup Cause:</span>
+                <span className="meta-value">{call.hangup_cause ? call.hangup_cause.replace(/_/g, ' ') : 'N/A'}</span>
+              </div>
+              <div className="meta-item">
+                <span className="meta-label">Hangup Source:</span>
+                <span className="meta-value">{call.hangup_source || 'N/A'}</span>
+              </div>
+              <div className="meta-item">
+                <span className="meta-label">SIP Code:</span>
+                <span className="meta-value">{call.sip_hangup_cause || 'N/A'}</span>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -527,6 +559,22 @@ function CallDetail() {
             </div>
           ) : (
             <p className="no-summary">No summary available for this call.</p>
+          )}
+          {(call.hangup_cause || call.hangup_source || call.sip_hangup_cause) && (
+            <>
+              <div className="meta-item">
+                <span className="meta-label">Hangup Cause:</span>
+                <span className="meta-value">{call.hangup_cause ? call.hangup_cause.replace(/_/g, ' ') : 'N/A'}</span>
+              </div>
+              <div className="meta-item">
+                <span className="meta-label">Hangup Source:</span>
+                <span className="meta-value">{call.hangup_source || 'N/A'}</span>
+              </div>
+              <div className="meta-item">
+                <span className="meta-label">SIP Code:</span>
+                <span className="meta-value">{call.sip_hangup_cause || 'N/A'}</span>
+              </div>
+            </>
           )}
         </div>
       </div>

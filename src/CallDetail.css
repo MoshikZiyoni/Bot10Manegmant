@@ -163,19 +163,40 @@
   background: currentColor;
 }
 
-.status-answered {
+.status-answered,
+.status-completed {
   background-color: #d1fae5;
   color: #047857;
 }
 
+.status-in_progress {
+  background-color: #e0f2fe;
+  color: #0369a1;
+}
+
 .status-busy {
+  background-color: #f3e8ff;
+  color: #7e22ce;
+}
+
+.status-no_answer {
   background-color: #fef3c7;
   color: #b45309;
 }
 
-.status-no_answer {
-  background-color: #f1f5f9;
+.status-unavailable {
+  background-color: #e2e8f0;
   color: #475569;
+}
+
+.status-rejected {
+  background-color: #ffedd5;
+  color: #c2410c;
+}
+
+.status-voicemail_detected {
+  background-color: #fef9c3;
+  color: #a16207;
 }
 
 .status-failed {

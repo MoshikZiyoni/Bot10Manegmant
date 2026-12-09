@@ -43,6 +43,9 @@ const Dashboard = () => {
         outgoingCalls: data.outgoingCalls || 0,
         completedCalls: data.completedCalls || 0,
         failedCalls: data.failedCalls || 0,
+        noAnswerCalls: data.noAnswerCalls || 0,
+        unavailableCalls: data.unavailableCalls || 0,
+        rejectedCalls: data.rejectedCalls || 0,
         inProgressCalls: data.inProgressCalls || 0,
         busyCalls: data.busyCalls || 0,
         canceledCalls: data.canceledCalls || 0,
@@ -60,6 +63,7 @@ const Dashboard = () => {
       if (!stats) {
         setStats({
           totalCalls: 0, incomingCalls: 0, outgoingCalls: 0, completedCalls: 0, failedCalls: 0,
+          noAnswerCalls: 0, unavailableCalls: 0, rejectedCalls: 0,
           inProgressCalls: 0, busyCalls: 0, canceledCalls: 0, averageDuration: 0, totalDuration: 0, 
           totalBillableMinutes: 0, monthOverMonth: null, monthlyTrend: []
         });
@@ -265,7 +269,11 @@ const Dashboard = () => {
       if (status === 'completed') { bg = '#dcfce7'; color = '#15803d'; }
       else if (status === 'failed') { bg = '#fee2e2'; color = '#b91c1c'; }
       else if (status === 'in_progress') { bg = '#e0f2fe'; color = '#0369a1'; }
-      else if (status === 'busy' || status === 'canceled') { bg = '#fef3c7'; color = '#b45309'; }
+      else if (status === 'no_answer') { bg = '#fef3c7'; color = '#b45309'; }
+      else if (status === 'unavailable') { bg = '#e2e8f0'; color = '#475569'; }
+      else if (status === 'rejected') { bg = '#ffedd5'; color = '#c2410c'; }
+      else if (status === 'voicemail_detected') { bg = '#fef9c3'; color = '#a16207'; }
+      else if (status === 'busy' || status === 'canceled') { bg = '#f3e8ff'; color = '#7e22ce'; }
       return {
         display: 'inline-block',
         padding: '4px 12px',
@@ -281,10 +289,13 @@ const Dashboard = () => {
 
   const barChartData = stats ? [
     { name: 'Completed', calls: stats.completedCalls, fill: '#10b981' },
+    { name: 'No Answer', calls: stats.noAnswerCalls, fill: '#f59e0b' },
+    { name: 'Unavailable', calls: stats.unavailableCalls, fill: '#64748b' },
+    { name: 'Rejected', calls: stats.rejectedCalls, fill: '#f97316' },
     { name: 'In Progress', calls: stats.inProgressCalls, fill: '#3b82f6' },
     { name: 'Failed', calls: stats.failedCalls, fill: '#f43f5e' },
     { name: 'Busy', calls: stats.busyCalls, fill: '#8b5cf6' },
-    { name: 'Canceled', calls: stats.canceledCalls, fill: '#f59e0b' },
+    { name: 'Canceled', calls: stats.canceledCalls, fill: '#eab308' },
   ] : [];
 
   const pieChartData = stats ? [

@@ -514,7 +514,9 @@ const CallList = () => {
             case 'in_progress': return { ...base, color: '#2980b9', backgroundColor: '#eaf2f8' };
             case 'canceled': return { ...base, color: '#f39c12', backgroundColor: '#fef5e7' };
             case 'busy': return { ...base, color: '#8e44ad', backgroundColor: '#f4ecf7' };
-            case 'no_answer': return { ...base, color: '#8e44ad', backgroundColor: '#f4ecf7' };
+            case 'no_answer': return { ...base, color: '#b45309', backgroundColor: '#fef3c7' };
+            case 'unavailable': return { ...base, color: '#475569', backgroundColor: '#e2e8f0' };
+            case 'rejected': return { ...base, color: '#c2410c', backgroundColor: '#ffedd5' };
             case 'voicemail_detected': return { ...base, color: '#f1c40f', backgroundColor: '#fef9e7' };
             default: return { ...base, color: '#7f8c8d', backgroundColor: '#f4f6f7' };
         }
@@ -591,7 +593,7 @@ const CallList = () => {
                         <div style={styles.filterGroup}>
                             <label style={styles.filterLabel}>Status</label>
                             <select style={styles.filterSelect} name="status" value={filters.status} onChange={handleFilterChange}>
-                                <option value="">All</option><option value="in_progress">In Progress</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="canceled">Canceled</option><option value="busy">Busy</option><option value="no_answer">No Answer</option><option value="voicemail_detected">Voice Mail</option>
+                                <option value="">All</option><option value="in_progress">In Progress</option><option value="completed">Completed</option><option value="no_answer">No Answer</option><option value="unavailable">Unavailable</option><option value="rejected">Rejected</option><option value="busy">Busy</option><option value="voicemail_detected">Voice Mail</option><option value="failed">Failed</option><option value="canceled">Canceled</option>
                             </select>
                         </div>
                         <div style={styles.filterGroup}>
@@ -789,13 +791,30 @@ const CallList = () => {
                                             {call.direction === 'in' ? 'Incoming' : 'Outgoing'}
                                         </div>
                                     </td>
-                                    <td style={{
-                                        ...styles.tableTd,
-                                        opacity: isViewed ? 0.75 : 1
-                                    }}>
-                                        <span style={getStatusStyle(call.status)}>
-                                            {call.status.replace(/_/g, ' ')}
-                                        </span>
+                                    <td
+                                        style={{
+                                            ...styles.tableTd,
+                                            opacity: isViewed ? 0.75 : 1
+                                        }}
+                                        title={[
+                                            call.hangup_cause ? `Cause: ${call.hangup_cause}` : null,
+                                            call.hangup_source ? `Source: ${call.hangup_source}` : null,
+                                            call.sip_hangup_cause ? `SIP: ${call.sip_hangup_cause}` : null,
+                                        ].filter(Boolean).join(' | ') || undefined}
+                                    >
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' }}>
+                                            <span style={getStatusStyle(call.status)}>
+                                                {call.status.replace(/_/g, ' ')}
+                                            </span>
+                                            {call.status !== 'completed' && (call.hangup_cause || call.sip_hangup_cause) && (
+                                                <span style={{ fontSize: '0.72rem', color: '#64748b', lineHeight: 1.2 }}>
+                                                    {[
+                                                        call.hangup_cause ? call.hangup_cause.replace(/_/g, ' ') : null,
+                                                        call.sip_hangup_cause && call.sip_hangup_cause !== 'unspecified' ? `(${call.sip_hangup_cause})` : null,
+                                                    ].filter(Boolean).join(' ')}
+                                                </span>
+                                            )}
+                                        </div>
                                     </td>
                                     <td style={{
                                         ...styles.tableTd,
