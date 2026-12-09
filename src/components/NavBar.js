@@ -7,10 +7,12 @@ import UserQuota from './UserQuota';
 import { Menu, X, Bell } from 'lucide-react';
 import AlertsManagementModal from './AlertsManagementModal';
 import { useFollowUpFeature } from '../context/FollowUpContext';
+import { useWhatsAppFeature } from '../context/WhatsAppContext';
 
 const NavBar = () => {
   const { user } = useAuth0();
   const { followUpEnabled } = useFollowUpFeature();
+  const { whatsappEnabled } = useWhatsAppFeature();
   const [showQuota, setShowQuota] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false); // Add state for mobile menu
   const [alertCount, setAlertCount] = useState(0);
@@ -65,6 +67,11 @@ const NavBar = () => {
           {followUpEnabled && (
             <li>
               <Link to="/followups" onClick={() => setMenuOpen(false)}>Follow-Up</Link>
+            </li>
+          )}
+          {whatsappEnabled && (
+            <li>
+              <Link to="/whatsapp" onClick={() => setMenuOpen(false)}>WhatsApp</Link>
             </li>
           )}
         </ul>

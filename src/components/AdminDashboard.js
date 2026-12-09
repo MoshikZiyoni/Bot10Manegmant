@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Activity, Users, ShieldAlert, LayoutDashboard, Mic, Cpu, Volume2, Sliders, Sparkles } from 'lucide-react';
+import { Activity, Users, ShieldAlert, LayoutDashboard, Mic, Cpu, Volume2, Sliders, Sparkles, MessageSquare } from 'lucide-react';
 import LiveCallMonitor from './LiveCallMonitor';
 import UserCreditManager from './AdminUserList'; // Pending creation
 import SystemControlPanel from './AdminSystemPanel'; // Pending creation
@@ -11,6 +11,7 @@ import TTSModelManager from './TTSModelManager';
 import PipelineManager from './PipelineManager';
 import CallAnalysisManager from './CallAnalysisManager';
 import VoiceEngineSwitcher from './VoiceEngineSwitcher';
+import WhatsAppAdminPanel from './WhatsAppAdminPanel';
 
 const AdminDashboard = () => {
     const [activeTab, setActiveTab] = useState('live');
@@ -84,6 +85,8 @@ const AdminDashboard = () => {
                 return <PipelineManager onNavigateTab={setActiveTab} />;
             case 'analysis':
                 return <CallAnalysisManager />;
+            case 'whatsapp':
+                return <WhatsAppAdminPanel />;
             default:
                 return <LiveCallMonitor />;
         }
@@ -171,6 +174,13 @@ const AdminDashboard = () => {
                 >
                     <Sparkles size={18} />
                     Call Intelligence
+                </button>
+                <button
+                    style={styles.tab(activeTab === 'whatsapp')}
+                    onClick={() => setActiveTab('whatsapp')}
+                >
+                    <MessageSquare size={18} />
+                    WhatsApp Bot
                 </button>
             </div>
 

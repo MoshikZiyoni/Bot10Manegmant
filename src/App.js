@@ -11,11 +11,19 @@ import ContactForm from './components/Contact';
 import SystemPrompts from './components/PromptEditor';
 import UsageReport from './components/UsageReport';
 import { FollowUpProvider, useFollowUpFeature } from './context/FollowUpContext';
+import { WhatsAppProvider, useWhatsAppFeature } from './context/WhatsAppContext';
 
 const FollowUpRouteGuard = ({ children }) => {
   const { followUpEnabled, followUpLoading } = useFollowUpFeature();
   if (followUpLoading) return <div>Loading...</div>;
   if (!followUpEnabled) return <Navigate to="/" replace />;
+  return children;
+};
+
+const WhatsAppRouteGuard = ({ children }) => {
+  const { whatsappEnabled, whatsappLoading } = useWhatsAppFeature();
+  if (whatsappLoading) return <div>Loading...</div>;
+  if (!whatsappEnabled) return <Navigate to="/" replace />;
   return children;
 };
 
@@ -27,6 +35,7 @@ function App() {
   const NewCall = lazy(() => import('./components/NewCall'));
   const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
   const FollowUpPage = lazy(() => import('./components/FollowUpPage'));
+  const WhatsAppDashboard = lazy(() => import('./components/WhatsAppDashboard'));
   const ALLOWED_EMAILS = (process.env.REACT_APP_ALLOWED_EMAILS || "")
     .split(",")
     .map(email => email.trim().toLowerCase())
@@ -58,6 +67,7 @@ function App() {
   return (
 
     <FollowUpProvider>
+      <WhatsAppProvider>
       <Suspense fallback={<div>Loading...</div>}>
         <Router>
           <div className="app-container">
@@ -139,6 +149,17 @@ function App() {
                 </ProtectedRoute>
               } />
 
+              <Route path="/whatsapp" element={
+                <ProtectedRoute>
+                  <WhatsAppRouteGuard>
+                    <NavBar />
+                    <main className="app-content">
+                      <WhatsAppDashboard />
+                    </main>
+                  </WhatsAppRouteGuard>
+                </ProtectedRoute>
+              } />
+
               <Route path="/contact" element={
                 <ProtectedRoute>
                   <NavBar />
@@ -161,6 +182,7 @@ function App() {
           </div>
         </Router>
       </Suspense>
+      </WhatsAppProvider>
     </FollowUpProvider>
   );
 }

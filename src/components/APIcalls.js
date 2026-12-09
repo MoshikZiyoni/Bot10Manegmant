@@ -349,4 +349,38 @@ export const followUpApi = {
   }
 };
 
+export const whatsappApi = {
+  getSettings: async () => {
+    const response = await api.get('/api/whatsapp/settings/');
+    return response.data;
+  },
+  updateSettings: async (payload) => {
+    const response = await api.post('/api/whatsapp/settings/update/', payload);
+    return response.data;
+  },
+  getConversations: async (search = '', filter = '') => {
+    const params = new URLSearchParams();
+    if (search) params.append('search', search);
+    if (filter) params.append('filter', filter);
+    const response = await api.get(`/api/whatsapp/conversations/?${params.toString()}`);
+    return response.data;
+  },
+  getMessages: async (convId) => {
+    const response = await api.get(`/api/whatsapp/conversations/${convId}/messages/`);
+    return response.data;
+  },
+  reply: async (convId, text) => {
+    const response = await api.post(`/api/whatsapp/conversations/${convId}/reply/`, { text });
+    return response.data;
+  },
+  toggleAi: async (convId, aiPaused) => {
+    const response = await api.post(`/api/whatsapp/conversations/${convId}/toggle-ai/`, { ai_paused: aiPaused });
+    return response.data;
+  },
+  resetConversation: async (convId) => {
+    const response = await api.post(`/api/whatsapp/conversations/${convId}/reset/`);
+    return response.data;
+  },
+};
+
 export default api;
