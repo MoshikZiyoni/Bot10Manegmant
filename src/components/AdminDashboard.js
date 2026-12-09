@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Activity, Users, ShieldAlert, LayoutDashboard, Mic, Cpu, Volume2, Sliders, Sparkles, MessageSquare } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import { Activity, Users, ShieldAlert, LayoutDashboard, Mic, Cpu, Volume2, Sliders, Sparkles, MessageSquare, Bell } from 'lucide-react';
 import LiveCallMonitor from './LiveCallMonitor';
 import UserCreditManager from './AdminUserList'; // Pending creation
 import SystemControlPanel from './AdminSystemPanel'; // Pending creation
@@ -12,9 +13,27 @@ import PipelineManager from './PipelineManager';
 import CallAnalysisManager from './CallAnalysisManager';
 import VoiceEngineSwitcher from './VoiceEngineSwitcher';
 import WhatsAppAdminPanel from './WhatsAppAdminPanel';
+import KeywordAlertsModal from './KeywordAlertsModal';
 
 const AdminDashboard = () => {
     const [activeTab, setActiveTab] = useState('live');
+    const [showKeywordModal, setShowKeywordModal] = useState(false);
+    const [keywordAlertCount, setKeywordAlertCount] = useState(0);
+    const [keywordAlertsEnabled, setKeywordAlertsEnabled] = useState(true);
+    const baseURL = process.env.REACT_APP_API_URL || 'http://localhost:8000';
+
+    useEffect(() => {
+        const apiKey = process.env.REACT_APP_BACKEND_API_KEY;
+        const headers = apiKey ? { 'X-API-Key': apiKey } : {};
+        axios
+            .get(`${baseURL}/api/keyword-alerts/settings/`, { headers })
+            .then((res) => {
+                const data = res.data || {};
+                setKeywordAlertCount(Array.isArray(data.keywords) ? data.keywords.length : 0);
+                setKeywordAlertsEnabled(Boolean(data.is_enabled));
+            })
+            .catch(() => null);
+    }, [baseURL]);
 
     const styles = {
         container: {
@@ -27,6 +46,26 @@ const AdminDashboard = () => {
             marginBottom: '2rem',
             borderBottom: '1px solid #e5e7eb',
             paddingBottom: '1rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '1rem',
+        },
+        keywordAlertBtn: {
+            backgroundColor: '#2563eb',
+            color: '#ffffff',
+            border: 'none',
+            borderRadius: '12px',
+            padding: '10px 18px',
+            fontWeight: '700',
+            fontSize: '0.92rem',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            direction: 'rtl',
+            boxShadow: '0 4px 12px rgba(37, 99, 235, 0.22)',
         },
         title: {
             fontSize: '1.875rem',
@@ -95,13 +134,37 @@ const AdminDashboard = () => {
     return (
         <div style={styles.container}>
             <div style={styles.header}>
-                <h1 style={styles.title}>
-                    <LayoutDashboard size={32} color="#4f46e5" />
-                    Admin Control Center
-                </h1>
-                <p style={{ color: '#6b7280', marginTop: '8px' }}>
-                    Monitor active calls, manage user credits, and control system status.
-                </p>
+                <div>
+                    <h1 style={styles.title}>
+                        <LayoutDashboard size={32} color="#4f46e5" />
+                        Admin Control Center
+                    </h1>
+                    <p style={{ color: '#6b7280', marginTop: '8px', marginBottom: 0 }}>
+                        Monitor active calls, manage user credits, and control system status.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    style={styles.keywordAlertBtn}
+                    onClick={() => setShowKeywordModal(true)}
+                >
+                    <Bell size={18} />
+                    <span>התראות מילים במייל</span>
+                    {keywordAlertCount > 0 && (
+                        <span
+                            style={{
+                                backgroundColor: keywordAlertsEnabled ? '#10b981' : '#64748b',
+                                color: '#ffffff',
+                                borderRadius: '999px',
+                                padding: '2px 8px',
+                                fontSize: '0.75rem',
+                                fontWeight: '800',
+                            }}
+                        >
+                            {keywordAlertCount}
+                        </span>
+                    )}
+                </button>
             </div>
 
             <VoiceEngineSwitcher onNavigateTab={setActiveTab} />
@@ -187,6 +250,15 @@ const AdminDashboard = () => {
             <div style={styles.content}>
                 {renderContent()}
             </div>
+
+            <KeywordAlertsModal
+                isOpen={showKeywordModal}
+                onClose={() => setShowKeywordModal(false)}
+                onSaved={(data) => {
+                    setKeywordAlertCount(Array.isArray(data?.keywords) ? data.keywords.length : 0);
+                    setKeywordAlertsEnabled(Boolean(data?.is_enabled));
+                }}
+            />
         </div>
     );
 };

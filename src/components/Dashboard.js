@@ -4,20 +4,16 @@ import {
 } from 'recharts';
 import { 
   Phone, PhoneIncoming, PhoneOutgoing, Clock, BarChart2, Loader2, 
-  TrendingUp, TrendingDown, Calendar, RefreshCw, Activity, ArrowUpRight, Zap, ShieldCheck, Bell 
+  TrendingUp, TrendingDown, Calendar, RefreshCw, Activity, ArrowUpRight, Zap, ShieldCheck 
 } from 'lucide-react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
-import KeywordAlertsModal from './KeywordAlertsModal';
 
 const Dashboard = () => {
   const [stats, setStats] = useState(null);
   const [recentCalls, setRecentCalls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [showKeywordModal, setShowKeywordModal] = useState(false);
-  const [keywordAlertCount, setKeywordAlertCount] = useState(0);
-  const [keywordAlertsEnabled, setKeywordAlertsEnabled] = useState(true);
   const baseURL = process.env.REACT_APP_API_URL || 'http://localhost:8000';
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
 
@@ -35,17 +31,10 @@ const Dashboard = () => {
       const apiKey = process.env.REACT_APP_BACKEND_API_KEY;
       const headers = apiKey ? { 'X-API-Key': apiKey } : {};
 
-      const [statsResponse, recentCallsResponse, keywordSettingsResponse] = await Promise.all([
+      const [statsResponse, recentCallsResponse] = await Promise.all([
         axios.get(`${baseURL}/api/calls/stats/`, { headers }),
-        axios.get(`${baseURL}/api/calls/?limit=6`, { headers }),
-        axios.get(`${baseURL}/api/keyword-alerts/settings/`, { headers }).catch(() => null),
+        axios.get(`${baseURL}/api/calls/?limit=6`, { headers })
       ]);
-
-      if (keywordSettingsResponse && keywordSettingsResponse.data) {
-        const kwData = keywordSettingsResponse.data;
-        setKeywordAlertCount(Array.isArray(kwData.keywords) ? kwData.keywords.length : 0);
-        setKeywordAlertsEnabled(Boolean(kwData.is_enabled));
-      }
 
       const data = statsResponse.data;
       const processedStats = {
@@ -343,42 +332,14 @@ const Dashboard = () => {
             <span>Live Overview • {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <button
-            style={{
-              ...styles.refreshBtn,
-              backgroundColor: 'rgba(59, 130, 246, 0.25)',
-              borderColor: 'rgba(96, 165, 250, 0.45)',
-              direction: 'rtl',
-            }}
-            onClick={() => setShowKeywordModal(true)}
-          >
-            <Bell size={16} />
-            <span>התראות מילים במייל</span>
-            {keywordAlertCount > 0 && (
-              <span
-                style={{
-                  backgroundColor: keywordAlertsEnabled ? '#10b981' : '#64748b',
-                  color: '#ffffff',
-                  borderRadius: '999px',
-                  padding: '2px 8px',
-                  fontSize: '0.75rem',
-                  fontWeight: '800',
-                }}
-              >
-                {keywordAlertCount}
-              </span>
-            )}
-          </button>
-          <button 
-            style={styles.refreshBtn}
-            onClick={() => fetchDashboardData(true)}
-            disabled={refreshing}
-          >
-            <RefreshCw size={16} style={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
-            {refreshing ? 'Refreshing...' : 'Refresh Data'}
-          </button>
-        </div>
+        <button 
+          style={styles.refreshBtn}
+          onClick={() => fetchDashboardData(true)}
+          disabled={refreshing}
+        >
+          <RefreshCw size={16} style={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
+          {refreshing ? 'Refreshing...' : 'Refresh Data'}
+        </button>
       </div>
 
       {/* KPI Cards Grid */}
@@ -593,15 +554,6 @@ const Dashboard = () => {
           </table>
         </div>
       </div>
-
-      <KeywordAlertsModal
-        isOpen={showKeywordModal}
-        onClose={() => setShowKeywordModal(false)}
-        onSaved={(data) => {
-          setKeywordAlertCount(Array.isArray(data?.keywords) ? data.keywords.length : 0);
-          setKeywordAlertsEnabled(Boolean(data?.is_enabled));
-        }}
-      />
     </div>
   );
 };
