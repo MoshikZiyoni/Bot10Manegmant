@@ -12,6 +12,11 @@ import {
   CheckCheck,
   PauseCircle,
   PlayCircle,
+  CloudUpload,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Loader2,
 } from 'lucide-react';
 import { whatsappApi } from './APIcalls';
 import { useWhatsAppFeature } from '../context/WhatsAppContext';
@@ -47,6 +52,7 @@ const WhatsAppDashboard = () => {
   const [sending, setSending] = useState(false);
   const [loadingConvs, setLoadingConvs] = useState(true);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const [backingUpIds, setBackingUpIds] = useState({});
   const [errorMsg, setErrorMsg] = useState('');
   const messagesEndRef = useRef(null);
   const selectedIdRef = useRef(null);
@@ -160,6 +166,29 @@ const WhatsAppDashboard = () => {
       await whatsappApi.resetConversation(selectedConv.id);
     } catch (err) {
       console.error('Failed to reset conversation memory:', err);
+    }
+  };
+
+  const handleBackupMedia = async (msg) => {
+    if (!msg?.id || backingUpIds[msg.id]) return;
+    setBackingUpIds((prev) => ({ ...prev, [msg.id]: true }));
+    setErrorMsg('');
+    try {
+      const res = await whatsappApi.backupMedia(msg.id);
+      if (res?.media_r2_url) {
+        setMessages((prev) =>
+          prev.map((item) =>
+            item.id === msg.id
+              ? { ...item, is_backed_up: true, media_r2_url: res.media_r2_url }
+              : item
+          )
+        );
+      }
+    } catch (err) {
+      console.error('Failed to backup WhatsApp media:', err);
+      setErrorMsg('גיבוי המדיה לענן נכשל. ייתכן שהקישור מ-Telnyx פג תוקף.');
+    } finally {
+      setBackingUpIds((prev) => ({ ...prev, [msg.id]: false }));
     }
   };
 
@@ -351,11 +380,90 @@ const WhatsAppDashboard = () => {
                         : m.sender === 'human'
                         ? '👤 נציג אנושי'
                         : 'לקוח';
+                    const mediaSrc = m.has_media ? whatsappApi.getMediaUrl(m) : '';
+                    const mime = (m.media_mime_type || '').toLowerCase();
+                    const isPlaceholderBody =
+                      m.has_media && /^\[(image|video|audio|voice|document|sticker)\]$/i.test((m.body || '').trim());
+                    const isBackingUp = Boolean(backingUpIds[m.id]);
+
                     return (
                       <div key={m.id || idx} style={styles.msgRow(isOutbound)}>
                         <div style={styles.msgBubble(m.sender)}>
                           <div style={styles.msgSenderTag(m.sender)}>{senderLabel}</div>
-                          <div style={styles.msgBody}>{m.body}</div>
+                          {m.has_media && mediaSrc && (
+                            <div style={styles.mediaWrapper}>
+                              {m.msg_type === 'image' || m.msg_type === 'sticker' || mime.startsWith('image/') ? (
+                                <a href={mediaSrc} target="_blank" rel="noopener noreferrer">
+                                  <img
+                                    src={mediaSrc}
+                                    alt={m.media_filename || 'תמונה'}
+                                    loading="lazy"
+                                    style={styles.mediaImage}
+                                  />
+                                </a>
+                              ) : m.msg_type === 'video' || mime.startsWith('video/') ? (
+                                <video
+                                  controls
+                                  preload="metadata"
+                                  src={mediaSrc}
+                                  style={styles.mediaVideo}
+                                />
+                              ) : m.msg_type === 'audio' || m.msg_type === 'voice' || mime.startsWith('audio/') ? (
+                                <audio
+                                  controls
+                                  preload="none"
+                                  src={mediaSrc}
+                                  style={styles.mediaAudio}
+                                />
+                              ) : (
+                                <a
+                                  href={mediaSrc}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={styles.mediaDocLink}
+                                >
+                                  <FileText size={16} />
+                                  <span>{m.media_filename || 'קובץ מצורף'}</span>
+                                </a>
+                              )}
+
+                              <div style={styles.mediaActions}>
+                                <a
+                                  href={mediaSrc}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={styles.mediaOpenLink}
+                                >
+                                  <ExternalLink size={13} />
+                                  <span>פתח מדיה</span>
+                                </a>
+                                {m.is_backed_up && m.media_r2_url ? (
+                                  <a
+                                    href={m.media_r2_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={styles.backedUpBadge}
+                                    title="שמור בענן R2"
+                                  >
+                                    <CheckCircle2 size={13} />
+                                    <span>מגובה בענן</span>
+                                  </a>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleBackupMedia(m)}
+                                    disabled={isBackingUp}
+                                    style={styles.backupBtn(isBackingUp)}
+                                    title="הורד מ-Telnyx ושמור לצמיתות בענן (R2)"
+                                  >
+                                    {isBackingUp ? <Loader2 size={13} /> : <CloudUpload size={13} />}
+                                    <span>{isBackingUp ? 'מגבה...' : 'גבה לענן (R2)'}</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                          {!isPlaceholderBody && m.body && <div style={styles.msgBody}>{m.body}</div>}
                           <div style={styles.msgMeta}>
                             <Clock size={11} />
                             <span>{formatTime(m.created_at)}</span>
@@ -697,6 +805,83 @@ const styles = {
     color: '#64748b',
     fontSize: '0.9rem',
   },
+  mediaWrapper: {
+    marginBottom: '6px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+  },
+  mediaImage: {
+    maxWidth: '260px',
+    maxHeight: '260px',
+    borderRadius: '8px',
+    objectFit: 'cover',
+    display: 'block',
+  },
+  mediaVideo: {
+    maxWidth: '280px',
+    maxHeight: '260px',
+    borderRadius: '8px',
+    backgroundColor: '#0f172a',
+    display: 'block',
+  },
+  mediaAudio: {
+    width: '250px',
+    maxWidth: '100%',
+    height: '36px',
+  },
+  mediaDocLink: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '8px 12px',
+    borderRadius: '8px',
+    backgroundColor: '#f1f5f9',
+    color: '#0f172a',
+    textDecoration: 'none',
+    fontSize: '0.85rem',
+    fontWeight: 600,
+  },
+  mediaActions: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    flexWrap: 'wrap',
+  },
+  mediaOpenLink: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    fontSize: '0.76rem',
+    color: '#0284c7',
+    textDecoration: 'none',
+    fontWeight: 600,
+  },
+  backedUpBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    padding: '3px 8px',
+    borderRadius: '999px',
+    backgroundColor: '#dcfce7',
+    color: '#15803d',
+    fontSize: '0.74rem',
+    fontWeight: 700,
+    textDecoration: 'none',
+  },
+  backupBtn: (disabled) => ({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    padding: '3px 9px',
+    borderRadius: '999px',
+    border: '1px solid #cbd5e1',
+    backgroundColor: disabled ? '#e2e8f0' : '#f8fafc',
+    color: '#334155',
+    fontSize: '0.74rem',
+    fontWeight: 600,
+    cursor: disabled ? 'not-allowed' : 'pointer',
+  }),
 };
 
 export default WhatsAppDashboard;

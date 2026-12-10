@@ -381,6 +381,18 @@ export const whatsappApi = {
     const response = await api.post(`/api/whatsapp/conversations/${convId}/reset/`);
     return response.data;
   },
+  getMediaUrl: (msg) => {
+    if (msg?.media_r2_url) return msg.media_r2_url;
+    if (msg?.media_proxy_url) {
+      const base = (process.env.REACT_APP_API_URL || '').replace(/\/$/, '');
+      return `${base}${msg.media_proxy_url}`;
+    }
+    return '';
+  },
+  backupMedia: async (msgId) => {
+    const response = await api.post(`/api/whatsapp/messages/${msgId}/backup-media/`);
+    return response.data;
+  },
 };
 
 export default api;
