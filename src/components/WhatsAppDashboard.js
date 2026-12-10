@@ -93,6 +93,11 @@ const WhatsAppDashboard = () => {
         );
       }
     } catch (err) {
+      if (err?.response?.status === 404) {
+        setSelectedConv(null);
+        setMessages([]);
+        return;
+      }
       console.error('Error loading WhatsApp messages:', err);
     } finally {
       if (!silent) setLoadingMsgs(false);
