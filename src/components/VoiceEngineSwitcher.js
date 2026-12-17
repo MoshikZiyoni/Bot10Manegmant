@@ -16,6 +16,7 @@ import {
     Sliders,
     Save,
     RotateCcw,
+    Radio,
 } from 'lucide-react';
 import { callsApi } from './APIcalls';
 
@@ -48,6 +49,12 @@ const DEFAULT_THINKING_LEVELS = [
     { id: 'high', label: 'High (חשיבה עמוקה)' },
 ];
 
+const DEFAULT_DUPLEX_THINKING_LEVELS = [
+    { id: 'low', label: 'Low (הכי מהיר לשיחות טלפון)' },
+    { id: 'medium', label: 'Medium (מאוזן)' },
+    { id: 'high', label: 'High (חשיבה עמוקה)' },
+];
+
 const DEFAULT_TUNING = {
     start_of_speech_sensitivity: 'START_SENSITIVITY_HIGH',
     end_of_speech_sensitivity: 'END_SENSITIVITY_HIGH',
@@ -68,11 +75,16 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
         gemini_live_model: 'models/gemini-4-live',
         gemini_live_voice: 'Charon',
         thinking_level: 'off',
+        gemini_duplex_model: 'gemini-live-duplex-1',
+        gemini_duplex_voice: 'Charon',
+        gemini_duplex_thinking_level: 'low',
+        gemini_duplex_input_gain: 1.2,
         ...DEFAULT_TUNING,
     });
     const [showTuning, setShowTuning] = useState(false);
     const [voices, setVoices] = useState(DEFAULT_VOICES);
     const [thinkingLevels, setThinkingLevels] = useState(DEFAULT_THINKING_LEVELS);
+    const [duplexThinkingLevels, setDuplexThinkingLevels] = useState(DEFAULT_DUPLEX_THINKING_LEVELS);
     const [pipelineSummary, setPipelineSummary] = useState({});
     const [toast, setToast] = useState(null);
 
@@ -124,6 +136,9 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
             }
             if (Array.isArray(res?.thinking_levels) && res.thinking_levels.length > 0) {
                 setThinkingLevels(res.thinking_levels);
+            }
+            if (Array.isArray(res?.duplex_thinking_levels) && res.duplex_thinking_levels.length > 0) {
+                setDuplexThinkingLevels(res.duplex_thinking_levels);
             }
             if (res?.pipeline_summary) {
                 setPipelineSummary(res.pipeline_summary);
@@ -189,7 +204,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
         }
     };
 
-    const handleTestVoice = async (voiceId) => {
+    const handleTestVoice = async (voiceId, engineOverride) => {
         const vid = String(voiceId || '').trim();
         if (!vid) return;
         if (playingVoiceId === vid) {
@@ -198,11 +213,13 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
         }
         stopPlayback();
         setTestingVoiceId(vid);
+        const targetEngine = engineOverride || (config.engine === 'gemini_live_duplex' ? 'gemini_live_duplex' : 'gemini_4_live');
         try {
             const res = await callsApi.testGeminiLiveVoice({
                 voice_id: vid,
                 text: testText,
-                thinking_level: config.thinking_level,
+                engine: targetEngine,
+                thinking_level: targetEngine === 'gemini_live_duplex' ? config.gemini_duplex_thinking_level : config.thinking_level,
             });
             if (res?.audio_b64) {
                 const audio = new Audio(`data:${res.mime_type || 'audio/wav'};base64,${res.audio_b64}`);
@@ -222,25 +239,34 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
 
     const isPipeline = config.engine === 'pipeline_3part';
     const isGeminiLive = config.engine === 'gemini_4_live';
+    const isGeminiDuplex = config.engine === 'gemini_live_duplex';
     const selectedVoiceMeta = voices.find((v) => v.id === config.gemini_live_voice);
     const hasCustomSelectedVoice = Boolean(
         config.gemini_live_voice && !voices.some((v) => v.id === config.gemini_live_voice)
     );
+    const hasCustomDuplexVoice = Boolean(
+        config.gemini_duplex_voice && !voices.some((v) => v.id === config.gemini_duplex_voice)
+    );
 
-    const cardStyle = (active, accentColor) => ({
-        flex: '1 1 340px',
-        border: active ? `2px solid ${accentColor}` : '1px solid #e4e4e7',
-        backgroundColor: active ? (accentColor === '#4f46e5' ? '#f5f3ff' : '#ecfdf5') : '#ffffff',
-        borderRadius: '12px',
-        padding: '1rem 1.15rem',
-        cursor: saving ? 'wait' : 'pointer',
-        transition: 'all 0.15s ease',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.65rem',
-        position: 'relative',
-        boxSizing: 'border-box',
-    });
+    const cardStyle = (active, accentColor) => {
+        let activeBg = '#ecfdf5';
+        if (accentColor === '#4f46e5') activeBg = '#f5f3ff';
+        else if (accentColor === '#0284c7') activeBg = '#f0f9ff';
+        return {
+            flex: '1 1 300px',
+            border: active ? `2px solid ${accentColor}` : '1px solid #e4e4e7',
+            backgroundColor: active ? activeBg : '#ffffff',
+            borderRadius: '12px',
+            padding: '1rem 1.15rem',
+            cursor: saving ? 'wait' : 'pointer',
+            transition: 'all 0.15s ease',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.65rem',
+            position: 'relative',
+            boxSizing: 'border-box',
+        };
+    };
 
     const linkBtnStyle = {
         border: '1px solid #d4d4d8',
@@ -284,7 +310,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                             מנוע שיחה פעיל (Voice Engine Switcher)
                         </div>
                         <div style={{ fontSize: '0.82rem', color: '#6b7280' }}>
-                            בחר בזמן אמת בין המודל המשולש (Deepgram + DeepSeek + Google) לבין Gemini 4 Live — נכנס לתוקף מיידית מהשיחה הבאה.
+                            בחר בזמן אמת בין המודל המשולש (Deepgram + DeepSeek + Google), Gemini 4 Live או Gemini Live Full Duplex — נכנס לתוקף מיידית מהשיחה הבאה.
                         </div>
                     </div>
                 </div>
@@ -302,11 +328,15 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                             fontWeight: 600,
                             padding: '4px 10px',
                             borderRadius: '999px',
-                            backgroundColor: isGeminiLive ? '#ede9fe' : '#d1fae5',
-                            color: isGeminiLive ? '#4338ca' : '#065f46',
+                            backgroundColor: isGeminiDuplex ? '#e0f2fe' : isGeminiLive ? '#ede9fe' : '#d1fae5',
+                            color: isGeminiDuplex ? '#0369a1' : isGeminiLive ? '#4338ca' : '#065f46',
                         }}
                     >
-                        {isGeminiLive ? 'פעיל כעת: Gemini 4 Live' : 'פעיל כעת: מודל משולש (3-Part)'}
+                        {isGeminiDuplex
+                            ? 'פעיל כעת: Gemini Live Full Duplex'
+                            : isGeminiLive
+                            ? 'פעיל כעת: Gemini 4 Live'
+                            : 'פעיל כעת: מודל משולש (3-Part)'}
                     </span>
                 </div>
             </div>
@@ -563,6 +593,216 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                     שים לב: קול משוכפל ב-Gemini 4 Live דורש Paid Quota Tier 3 בחשבון Google (ב-Tier 2 תחזור שגיאת 1008).
                                 </div>
                             )}
+                        </div>
+
+                        {/* Option 3: Gemini Live Full Duplex (Duplex 1) */}
+                        <div
+                            style={cardStyle(isGeminiDuplex, '#0284c7')}
+                            onClick={() => {
+                                if (!saving && !isGeminiDuplex) {
+                                    savePatch(
+                                        { engine: 'gemini_live_duplex' },
+                                        '✅ עברת ל-Gemini Live Full Duplex (Duplex 1) — פעיל מהשיחה הבאה.'
+                                    );
+                                }
+                            }}
+                        >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#0c4a6e' }}>
+                                    <Radio size={18} color="#0284c7" />
+                                    <span>Gemini Live Full Duplex (Duplex 1)</span>
+                                    <span
+                                        style={{
+                                            fontSize: '0.7rem',
+                                            fontWeight: 700,
+                                            padding: '2px 7px',
+                                            borderRadius: '999px',
+                                            backgroundColor: '#e0f2fe',
+                                            color: '#0369a1',
+                                        }}
+                                    >
+                                        $0.09/דקה
+                                    </span>
+                                </div>
+                                {isGeminiDuplex && <CheckCircle2 size={18} color="#0284c7" />}
+                            </div>
+
+                            <div style={{ fontSize: '0.82rem', color: '#374151', lineHeight: 1.45 }}>
+                                מודל Full Duplex אמיתי (<code style={{ fontSize: '0.78rem' }}>{config.gemini_duplex_model || 'gemini-live-duplex-1'}</code>) — מקשיב ומדבר במקביל ללא גבולות תור וללא חסימת לקוח, עם התפרצויות טבעיות וחשיבה ברקע.
+                            </div>
+
+                            <div
+                                style={{
+                                    fontSize: '0.75rem',
+                                    color: '#0369a1',
+                                    backgroundColor: '#f0f9ff',
+                                    padding: '5px 8px',
+                                    borderRadius: '6px',
+                                    border: '1px solid #bae6fd',
+                                }}
+                            >
+                                הערה: המודל מותאם בעיקר לאנגלית (עברית נתמכת דרך הנחיות המערכת); לעברית מלאה במחיר נמוך יותר מומלץ Gemini 4 Live.
+                            </div>
+
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    flexWrap: 'wrap',
+                                    alignItems: 'center',
+                                    gap: '0.6rem',
+                                    marginTop: '2px',
+                                }}
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#1f2937' }}>
+                                    <Volume2 size={14} color="#0284c7" />
+                                    <span>קול:</span>
+                                    <select
+                                        value={config.gemini_duplex_voice || 'Charon'}
+                                        disabled={saving}
+                                        onChange={(e) =>
+                                            savePatch(
+                                                { gemini_duplex_voice: e.target.value },
+                                                `✅ קול Full Duplex עודכן ל-${e.target.value}.`
+                                            )
+                                        }
+                                        style={{
+                                            border: '1px solid #d4d4d8',
+                                            borderRadius: '8px',
+                                            padding: '4px 8px',
+                                            fontSize: '0.8rem',
+                                            backgroundColor: '#ffffff',
+                                            color: '#111827',
+                                            maxWidth: '215px',
+                                        }}
+                                    >
+                                        {hasCustomDuplexVoice && (
+                                            <option value={config.gemini_duplex_voice}>
+                                                {config.gemini_duplex_voice} (קול מותאם מהקטלוג)
+                                            </option>
+                                        )}
+                                        {voices
+                                            .filter((v) => !v.requires_tier3)
+                                            .map((v) => (
+                                                <option key={v.id} value={v.id}>
+                                                    {v.label}
+                                                </option>
+                                            ))}
+                                    </select>
+                                </label>
+
+                                <button
+                                    type="button"
+                                    disabled={testingVoiceId === (config.gemini_duplex_voice || 'Charon')}
+                                    onClick={() => handleTestVoice(config.gemini_duplex_voice || 'Charon', 'gemini_live_duplex')}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        border: '1px solid #bae6fd',
+                                        backgroundColor: playingVoiceId === (config.gemini_duplex_voice || 'Charon') ? '#0284c7' : '#e0f2fe',
+                                        color: playingVoiceId === (config.gemini_duplex_voice || 'Charon') ? '#ffffff' : '#0369a1',
+                                        borderRadius: '8px',
+                                        padding: '4px 10px',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {testingVoiceId === (config.gemini_duplex_voice || 'Charon') ? (
+                                        <Loader2 size={13} className="animate-spin" />
+                                    ) : playingVoiceId === (config.gemini_duplex_voice || 'Charon') ? (
+                                        <Square size={12} />
+                                    ) : (
+                                        <Play size={12} />
+                                    )}
+                                    <span>{playingVoiceId === (config.gemini_duplex_voice || 'Charon') ? 'עצור' : 'בדוק קול ב-Duplex'}</span>
+                                </button>
+
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#1f2937' }}>
+                                    <Brain size={14} color="#0284c7" />
+                                    <span>דרגת חשיבה:</span>
+                                    <select
+                                        value={config.gemini_duplex_thinking_level || 'low'}
+                                        disabled={saving}
+                                        onChange={(e) =>
+                                            savePatch(
+                                                { gemini_duplex_thinking_level: e.target.value },
+                                                `✅ דרגת החשיבה ב-Full Duplex עודכנה ל-${e.target.value}.`
+                                            )
+                                        }
+                                        style={{
+                                            border: '1px solid #d4d4d8',
+                                            borderRadius: '8px',
+                                            padding: '4px 8px',
+                                            fontSize: '0.8rem',
+                                            backgroundColor: '#ffffff',
+                                            color: '#111827',
+                                        }}
+                                    >
+                                        {duplexThinkingLevels.map((lvl) => (
+                                            <option key={lvl.id} value={lvl.id}>
+                                                {lvl.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#1f2937' }}>
+                                    <span>הגברת שמע:</span>
+                                    <input
+                                        type="number"
+                                        min={0.5}
+                                        max={3.0}
+                                        step={0.1}
+                                        value={config.gemini_duplex_input_gain ?? 1.2}
+                                        onChange={(e) => setConfig((prev) => ({ ...prev, gemini_duplex_input_gain: e.target.value }))}
+                                        onBlur={(e) =>
+                                            savePatch(
+                                                { gemini_duplex_input_gain: Number(e.target.value) || 1.2 },
+                                                '✅ הגברת השמע ב-Full Duplex עודכנה.'
+                                            )
+                                        }
+                                        style={{
+                                            width: '62px',
+                                            border: '1px solid #d4d4d8',
+                                            borderRadius: '8px',
+                                            padding: '4px 6px',
+                                            fontSize: '0.8rem',
+                                            backgroundColor: '#ffffff',
+                                            color: '#111827',
+                                        }}
+                                    />
+                                </label>
+
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const next = !showExplorer;
+                                        setShowExplorer(next);
+                                        if (next && searchResults.length === 0) {
+                                            runVoiceSearch({ append: false });
+                                        }
+                                    }}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        border: '1px dashed #7dd3fc',
+                                        backgroundColor: '#ffffff',
+                                        color: '#0369a1',
+                                        borderRadius: '8px',
+                                        padding: '4px 10px',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <Search size={13} />
+                                    <span>קטלוג 2,000+ קולות</span>
+                                    {showExplorer ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -920,7 +1160,9 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                         disabled={saving}
                                         onClick={() =>
                                             savePatch(
-                                                { gemini_live_voice: searchQuery.trim() },
+                                                isGeminiDuplex
+                                                    ? { gemini_duplex_voice: searchQuery.trim() }
+                                                    : { gemini_live_voice: searchQuery.trim() },
                                                 `✅ קול "${searchQuery.trim()}" נבחר ונשמר.`
                                             )
                                         }
@@ -983,7 +1225,9 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                     </div>
                                 ) : (
                                     searchResults.map((v) => {
-                                        const isActive = config.gemini_live_voice === v.id;
+                                        const isActive = isGeminiDuplex
+                                            ? config.gemini_duplex_voice === v.id
+                                            : config.gemini_live_voice === v.id;
                                         const isTesting = testingVoiceId === v.id;
                                         const isPlaying = playingVoiceId === v.id;
                                         return (
@@ -1050,7 +1294,9 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                                         disabled={saving || isActive}
                                                         onClick={() =>
                                                             savePatch(
-                                                                { gemini_live_voice: v.id },
+                                                                isGeminiDuplex
+                                                                    ? { gemini_duplex_voice: v.id }
+                                                                    : { gemini_live_voice: v.id },
                                                                 `✅ הקול "${v.display_name}" (${v.id}) נבחר ונשמר.`
                                                             )
                                                         }
