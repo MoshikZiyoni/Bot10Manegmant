@@ -79,9 +79,11 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
         gemini_duplex_voice: 'Charon',
         gemini_duplex_thinking_level: 'low',
         gemini_duplex_input_gain: 1.2,
+        gemini_duplex_system_prompt: '',
         ...DEFAULT_TUNING,
     });
     const [showTuning, setShowTuning] = useState(false);
+    const [showDuplexPrompt, setShowDuplexPrompt] = useState(false);
     const [voices, setVoices] = useState(DEFAULT_VOICES);
     const [thinkingLevels, setThinkingLevels] = useState(DEFAULT_THINKING_LEVELS);
     const [duplexThinkingLevels, setDuplexThinkingLevels] = useState(DEFAULT_DUPLEX_THINKING_LEVELS);
@@ -802,7 +804,125 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                     <span>קטלוג 2,000+ קולות</span>
                                     {showExplorer ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                                 </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setShowDuplexPrompt((v) => !v)}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        border: '1px solid #bae6fd',
+                                        backgroundColor: showDuplexPrompt ? '#0284c7' : '#ffffff',
+                                        color: showDuplexPrompt ? '#ffffff' : '#0369a1',
+                                        borderRadius: '8px',
+                                        padding: '4px 10px',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    <Sliders size={13} />
+                                    <span>פרומפט ייעודי ל-Duplex</span>
+                                    {showDuplexPrompt ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                </button>
                             </div>
+
+                            {showDuplexPrompt && (
+                                <div
+                                    style={{
+                                        marginTop: '6px',
+                                        padding: '10px',
+                                        borderRadius: '8px',
+                                        backgroundColor: '#ffffff',
+                                        border: '1px solid #bae6fd',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '8px',
+                                    }}
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0c4a6e' }}>
+                                        פרומפט מערכת נפרד ל-Full Duplex (לא משפיע על Gemini 4 Live או המודל המשולש)
+                                    </div>
+                                    <textarea
+                                        rows={7}
+                                        value={config.gemini_duplex_system_prompt || ''}
+                                        onChange={(e) =>
+                                            setConfig((prev) => ({
+                                                ...prev,
+                                                gemini_duplex_system_prompt: e.target.value,
+                                            }))
+                                        }
+                                        placeholder="הזן פרומפט קצר וברור המותאם לשיחת Full Duplex..."
+                                        style={{
+                                            width: '100%',
+                                            boxSizing: 'border-box',
+                                            border: '1px solid #d4d4d8',
+                                            borderRadius: '8px',
+                                            padding: '8px',
+                                            fontSize: '0.8rem',
+                                            lineHeight: 1.5,
+                                            fontFamily: 'inherit',
+                                            resize: 'vertical',
+                                        }}
+                                    />
+                                    <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                                        <button
+                                            type="button"
+                                            disabled={saving}
+                                            onClick={() =>
+                                                savePatch(
+                                                    { gemini_duplex_system_prompt: '' },
+                                                    '✅ פרומפט ה-Duplex אופס לברירת המחדל.'
+                                                )
+                                            }
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '5px',
+                                                border: '1px solid #d4d4d8',
+                                                backgroundColor: '#ffffff',
+                                                color: '#3f3f46',
+                                                borderRadius: '8px',
+                                                padding: '5px 11px',
+                                                fontSize: '0.78rem',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            <RotateCcw size={13} />
+                                            <span>אפס לברירת מחדל</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={saving}
+                                            onClick={() =>
+                                                savePatch(
+                                                    { gemini_duplex_system_prompt: config.gemini_duplex_system_prompt || '' },
+                                                    '✅ פרומפט ה-Full Duplex נשמר!'
+                                                )
+                                            }
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '5px',
+                                                border: 'none',
+                                                backgroundColor: '#0284c7',
+                                                color: '#ffffff',
+                                                borderRadius: '8px',
+                                                padding: '5px 13px',
+                                                fontSize: '0.78rem',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            <Save size={13} />
+                                            <span>שמור פרומפט Duplex</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </div>
 
