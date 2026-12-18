@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { Save, RefreshCw, FileText, Layers, CheckCircle2, Zap, Volume2 } from 'lucide-react';
 import VoicePromptBundleEditor from './VoicePromptBundleEditor';
-import callAPI from './APIcalls';
+import { callsApi } from './APIcalls';
 
 const TAG_MODE_OPTIONS = [
     { id: 'auto', label: 'אוטומטי (לפי מנוע)' },
@@ -54,7 +54,7 @@ const SystemPrompts = () => {
 
     const fetchActivePrompt = useCallback(async () => {
         try {
-            const data = await callAPI.getActivePromptSetting();
+            const data = await callsApi.getActivePromptSetting();
             if (data) {
                 setActivePrompt(data.active_prompt || 'bot10');
                 setTagMode(data.tag_mode || 'auto');
@@ -80,7 +80,7 @@ const SystemPrompts = () => {
             const payload = {};
             if (nextPrompt !== undefined) payload.active_prompt = nextPrompt;
             if (nextTagMode !== undefined) payload.tag_mode = nextTagMode;
-            const res = await callAPI.updateActivePromptSetting(payload);
+            const res = await callsApi.updateActivePromptSetting(payload);
             const updatedPrompt = res.active_prompt || 'bot10';
             const updatedTagMode = res.tag_mode || 'auto';
             setActivePrompt(updatedPrompt);
