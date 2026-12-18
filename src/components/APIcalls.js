@@ -220,6 +220,16 @@ export const callsApi = {
     return response.data;
   },
 
+  getActivePromptSetting: async () => {
+    const response = await api.get('/api/admin/active-prompt/');
+    return response.data;
+  },
+
+  updateActivePromptSetting: async (payload) => {
+    const response = await api.post('/api/admin/active-prompt/update/', payload);
+    return response.data;
+  },
+
   getPipelineSetting: async (profile = 'global') => {
     const params = new URLSearchParams({ profile: profile || 'global' });
     const response = await api.get(`/api/admin/pipeline-setting/?${params.toString()}`);

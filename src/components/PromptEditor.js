@@ -1,8 +1,16 @@
 // src/components/SystemPrompts.js
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { Save, RefreshCw, FileText, Layers } from 'lucide-react';
+import { Save, RefreshCw, FileText, Layers, CheckCircle2, Zap, Volume2 } from 'lucide-react';
 import VoicePromptBundleEditor from './VoicePromptBundleEditor';
+import callAPI from './APIcalls';
+
+const TAG_MODE_OPTIONS = [
+    { id: 'auto', label: 'אוטומטי (לפי מנוע)' },
+    { id: 'google', label: 'Google TTS (<tags>)' },
+    { id: 'elevenlabs', label: 'ElevenLabs ([tags])' },
+    { id: 'none', label: 'ללא תגיות (Gemini Live 1)' },
+];
 
 const SystemPrompts = () => {
     const [mode, setMode] = useState('bundle'); // 'bundle' | 'legacy'
@@ -13,6 +21,16 @@ const SystemPrompts = () => {
     const [saving, setSaving] = useState(false);
     const [syncing, setSyncing] = useState(false);
     const [message, setMessage] = useState(null);
+
+    const [activePrompt, setActivePrompt] = useState('bot10');
+    const [tagMode, setTagMode] = useState('auto');
+    const [effectiveTagMode, setEffectiveTagMode] = useState('google');
+    const [activeEngine, setActiveEngine] = useState('pipeline_3part');
+    const [availablePrompts, setAvailablePrompts] = useState([
+        { id: 'bot10', label: 'BOT 10 (ברירת מחדל)', builtin: true },
+    ]);
+    const [switchingActive, setSwitchingActive] = useState(false);
+    const [switchToast, setSwitchToast] = useState(null);
 
     const baseURL = process.env.REACT_APP_API_URL || 'http://localhost:8000';
 
@@ -34,9 +52,53 @@ const SystemPrompts = () => {
         }
     }, [baseURL, showMessage]);
 
+    const fetchActivePrompt = useCallback(async () => {
+        try {
+            const data = await callAPI.getActivePromptSetting();
+            if (data) {
+                setActivePrompt(data.active_prompt || 'bot10');
+                setTagMode(data.tag_mode || 'auto');
+                setEffectiveTagMode(data.effective_tag_mode || 'google');
+                setActiveEngine(data.active_voice_engine || 'pipeline_3part');
+                if (Array.isArray(data.available_prompts) && data.available_prompts.length > 0) {
+                    setAvailablePrompts(data.available_prompts);
+                }
+            }
+        } catch (error) {
+            console.error("Error fetching active prompt setting", error);
+        }
+    }, []);
+
     useEffect(() => {
         fetchPrompts();
-    }, [fetchPrompts]);
+        fetchActivePrompt();
+    }, [fetchPrompts, fetchActivePrompt]);
+
+    const handleSwitchActivePrompt = async (nextPrompt, nextTagMode) => {
+        setSwitchingActive(true);
+        try {
+            const payload = {};
+            if (nextPrompt !== undefined) payload.active_prompt = nextPrompt;
+            if (nextTagMode !== undefined) payload.tag_mode = nextTagMode;
+            const res = await callAPI.updateActivePromptSetting(payload);
+            const updatedPrompt = res.active_prompt || 'bot10';
+            const updatedTagMode = res.tag_mode || 'auto';
+            setActivePrompt(updatedPrompt);
+            setTagMode(updatedTagMode);
+            setEffectiveTagMode(res.effective_tag_mode || updatedTagMode);
+            setSwitchToast({
+                text: `הפרומפט הפעיל עודכן ל-${updatedPrompt} (מצב תגיות: ${updatedTagMode})`,
+                type: 'success',
+            });
+            setTimeout(() => setSwitchToast(null), 3500);
+        } catch (error) {
+            console.error("Error switching active prompt", error);
+            setSwitchToast({ text: 'שגיאה בהחלפת הפרומפט הפעיל', type: 'error' });
+            setTimeout(() => setSwitchToast(null), 3500);
+        } finally {
+            setSwitchingActive(false);
+        }
+    };
 
     // פונקציה חדשה לסנכרון
     const handleSync = async () => {
@@ -49,7 +111,7 @@ const SystemPrompts = () => {
             showMessage("Prompts synced successfully!", "success");
             
             // רענון הרשימה לאחר הסנכרון כדי לראות את השינויים
-            await fetchPrompts();
+            await Promise.all([fetchPrompts(), fetchActivePrompt()]);
         } catch (error) {
             console.error("Error syncing prompts", error);
             showMessage("Failed to sync prompts", "error");
@@ -123,8 +185,108 @@ const SystemPrompts = () => {
         gap: '8px',
     });
 
+    const quickBarStyle = {
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '14px',
+        padding: '14px 20px',
+        margin: '14px 20px 0 20px',
+        borderRadius: '12px',
+        background: 'linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%)',
+        border: '1px solid #bfdbfe',
+        direction: 'rtl',
+    };
+
+    const tagPillStyle = (isSelected) => ({
+        padding: '7px 12px',
+        borderRadius: '999px',
+        border: isSelected ? '1px solid #0284c7' : '1px solid #cbd5e1',
+        background: isSelected ? '#0284c7' : '#ffffff',
+        color: isSelected ? '#ffffff' : '#334155',
+        fontWeight: '600',
+        fontSize: '12.5px',
+        cursor: switchingActive ? 'wait' : 'pointer',
+        transition: 'all 0.15s ease',
+    });
+
+    const visiblePrompts = prompts.filter((p) => p.name !== '_tts_saved_voices');
+
     return (
         <div>
+            <div style={quickBarStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '700', color: '#0f172a', fontSize: '14px' }}>
+                        <Zap size={16} color="#2563eb" />
+                        פרומפט פעיל לשיחות:
+                    </span>
+                    <select
+                        value={activePrompt}
+                        disabled={switchingActive}
+                        onChange={(e) => handleSwitchActivePrompt(e.target.value, undefined)}
+                        style={{
+                            padding: '8px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid #93c5fd',
+                            background: '#ffffff',
+                            color: '#0f172a',
+                            fontWeight: '700',
+                            fontSize: '14px',
+                            minWidth: '220px',
+                            cursor: 'pointer',
+                        }}
+                    >
+                        {availablePrompts.map((item) => (
+                            <option key={item.id} value={item.id}>
+                                {item.label}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: '700', color: '#334155', fontSize: '13px' }}>
+                        <Volume2 size={15} color="#0284c7" />
+                        מצב תגיות קול:
+                    </span>
+                    {TAG_MODE_OPTIONS.map((opt) => (
+                        <button
+                            key={opt.id}
+                            type="button"
+                            disabled={switchingActive}
+                            style={tagPillStyle(tagMode === opt.id)}
+                            onClick={() => handleSwitchActivePrompt(undefined, opt.id)}
+                        >
+                            {opt.label}
+                        </button>
+                    ))}
+                </div>
+
+                <div style={{ fontSize: '12px', color: '#475569', fontWeight: '600' }}>
+                    מנוע: <span style={{ color: '#0f172a' }}>{activeEngine}</span> · בפועל:{' '}
+                    <span style={{ color: '#0284c7' }}>{effectiveTagMode}</span>
+                </div>
+            </div>
+
+            {switchToast && (
+                <div
+                    style={{
+                        margin: '10px 20px 0 20px',
+                        padding: '9px 14px',
+                        borderRadius: '8px',
+                        direction: 'rtl',
+                        fontWeight: '600',
+                        fontSize: '13.5px',
+                        background: switchToast.type === 'success' ? '#dcfce7' : '#fee2e2',
+                        color: switchToast.type === 'success' ? '#166534' : '#991b1b',
+                        border: switchToast.type === 'success' ? '1px solid #86efac' : '1px solid #fca5a5',
+                    }}
+                >
+                    {switchToast.text}
+                </div>
+            )}
+
             <div style={modeBarStyle}>
                 <button type="button" style={modeBtnStyle(mode === 'bundle')} onClick={() => setMode('bundle')}>
                     <Layers size={16} />
@@ -157,20 +319,40 @@ const SystemPrompts = () => {
                     </button>
                 </div>
 
-                {loading ? <p>Loading...</p> : prompts.map(p => (
+                {loading ? <p>Loading...</p> : visiblePrompts.map(p => {
+                    const isActivePrompt = activePrompt === p.name;
+                    return (
                     <div 
                         key={p.id} 
                         style={{
                             ...styles.listItem, 
+                            justifyContent: 'space-between',
                             background: selectedPrompt?.id === p.id ? '#eaf2f8' : 'transparent',
                             border: selectedPrompt?.id === p.id ? '1px solid #1c7d95' : '1px solid transparent'
                         }}
                         onClick={() => handleSelectPrompt(p)}
                     >
-                        <FileText size={18} color="#1c7d95" />
-                        <span style={{fontWeight: '500', color: '#333'}}>{p.name}</span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                            <FileText size={18} color="#1c7d95" />
+                            <span style={{fontWeight: '500', color: '#333', overflow: 'hidden', textOverflow: 'ellipsis'}}>{p.name}</span>
+                        </span>
+                        {isActivePrompt && (
+                            <span style={{
+                                fontSize: '11px',
+                                fontWeight: '700',
+                                padding: '2px 7px',
+                                borderRadius: '999px',
+                                background: '#dcfce7',
+                                color: '#166534',
+                                border: '1px solid #86efac',
+                                flexShrink: 0,
+                            }}>
+                                פעיל
+                            </span>
+                        )}
                     </div>
-                ))}
+                    );
+                })}
             </div>
 
             {/* Editor Area */}
@@ -182,14 +364,31 @@ const SystemPrompts = () => {
                                 <h2 style={{margin: 0, color: '#07455c'}}>{selectedPrompt.name}</h2>
                                 <small style={{color: '#888'}}>Last updated: {new Date(selectedPrompt.updated_at).toLocaleString()}</small>
                             </div>
-                            <button 
-                                style={{...styles.button, ...styles.saveBtn, opacity: saving ? 0.7 : 1}} 
-                                onClick={handleSave}
-                                disabled={saving}
-                            >
-                                {saving ? <RefreshCw className="spin" size={18}/> : <Save size={18}/>}
-                                {saving ? 'Saving...' : 'Save Changes'}
-                            </button>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <button
+                                    type="button"
+                                    disabled={switchingActive || activePrompt === selectedPrompt.name}
+                                    onClick={() => handleSwitchActivePrompt(selectedPrompt.name, undefined)}
+                                    style={{
+                                        ...styles.button,
+                                        background: activePrompt === selectedPrompt.name ? '#dcfce7' : '#e0f2fe',
+                                        color: activePrompt === selectedPrompt.name ? '#166534' : '#0369a1',
+                                        border: activePrompt === selectedPrompt.name ? '1px solid #86efac' : '1px solid #7dd3fc',
+                                        opacity: switchingActive ? 0.7 : 1,
+                                    }}
+                                >
+                                    <CheckCircle2 size={18} />
+                                    {activePrompt === selectedPrompt.name ? 'פעיל כעת ✓' : 'הפעל פרומפט זה'}
+                                </button>
+                                <button 
+                                    style={{...styles.button, ...styles.saveBtn, opacity: saving ? 0.7 : 1}} 
+                                    onClick={handleSave}
+                                    disabled={saving}
+                                >
+                                    {saving ? <RefreshCw className="spin" size={18}/> : <Save size={18}/>}
+                                    {saving ? 'Saving...' : 'Save Changes'}
+                                </button>
+                            </div>
                         </div>
 
                         {message && (
