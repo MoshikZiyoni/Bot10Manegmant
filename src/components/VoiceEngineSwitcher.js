@@ -72,7 +72,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
     const [saving, setSaving] = useState(false);
     const [config, setConfig] = useState({
         engine: 'pipeline_3part',
-        gemini_live_model: 'models/gemini-4-live',
+        gemini_live_model: 'models/gemini-live-1',
         gemini_live_voice: 'Charon',
         thinking_level: 'off',
         gemini_duplex_model: 'gemini-live-duplex-1',
@@ -312,7 +312,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                             מנוע שיחה פעיל (Voice Engine Switcher)
                         </div>
                         <div style={{ fontSize: '0.82rem', color: '#6b7280' }}>
-                            בחר בזמן אמת בין המודל המשולש (Deepgram + DeepSeek + Google), Gemini 4 Live או Gemini Live Full Duplex — נכנס לתוקף מיידית מהשיחה הבאה.
+                            בחר בזמן אמת בין המודל המשולש (Deepgram + DeepSeek + Google), Gemini Live 1 או Gemini Live Full Duplex — נכנס לתוקף מיידית מהשיחה הבאה.
                         </div>
                     </div>
                 </div>
@@ -337,7 +337,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                         {isGeminiDuplex
                             ? 'פעיל כעת: Gemini Live Full Duplex'
                             : isGeminiLive
-                            ? 'פעיל כעת: Gemini 4 Live'
+                            ? 'פעיל כעת: Gemini Live 1'
                             : 'פעיל כעת: מודל משולש (3-Part)'}
                     </span>
                 </div>
@@ -413,14 +413,14 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                             )}
                         </div>
 
-                        {/* Option 2: Gemini 4 Live */}
+                        {/* Option 2: Gemini Live 1 */}
                         <div
                             style={cardStyle(isGeminiLive, '#4f46e5')}
                             onClick={() => {
                                 if (!saving && !isGeminiLive) {
                                     savePatch(
                                         { engine: 'gemini_4_live' },
-                                        '✅ עברת ל-Gemini 4 Live (Speech-to-Speech) — פעיל מהשיחה הבאה.'
+                                        '✅ עברת ל-Gemini Live 1 (Speech-to-Speech) — פעיל מהשיחה הבאה.'
                                     );
                                 }
                             }}
@@ -428,7 +428,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#312e81' }}>
                                     <Sparkles size={18} color="#4f46e5" />
-                                    Gemini 4 Live (Speech-to-Speech)
+                                    Gemini Live 1 (Speech-to-Speech)
                                 </div>
                                 {isGeminiLive && <CheckCircle2 size={18} color="#4f46e5" />}
                             </div>
@@ -456,7 +456,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                         onChange={(e) =>
                                             savePatch(
                                                 { gemini_live_voice: e.target.value },
-                                                `✅ קול Gemini 4 Live עודכן ל-${e.target.value}.`
+                                                `✅ קול Gemini Live 1 עודכן ל-${e.target.value}.`
                                             )
                                         }
                                         style={{
@@ -592,7 +592,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
 
                             {selectedVoiceMeta?.requires_tier3 && (
                                 <div style={{ fontSize: '0.76rem', color: '#b45309', backgroundColor: '#fffbeb', padding: '5px 8px', borderRadius: '6px', border: '1px solid #fde68a' }}>
-                                    שים לב: קול משוכפל ב-Gemini 4 Live דורש Paid Quota Tier 3 בחשבון Google (ב-Tier 2 תחזור שגיאת 1008).
+                                    שים לב: קול משוכפל ב-Gemini Live 1 דורש Paid Quota Tier 3 בחשבון Google (ב-Tier 2 תחזור שגיאת 1008).
                                 </div>
                             )}
                         </div>
@@ -643,7 +643,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                     border: '1px solid #bae6fd',
                                 }}
                             >
-                                הערה: המודל מותאם בעיקר לאנגלית (עברית נתמכת דרך הנחיות המערכת); לעברית מלאה במחיר נמוך יותר מומלץ Gemini 4 Live.
+                                הערה: המודל מותאם בעיקר לאנגלית (עברית נתמכת דרך הנחיות המערכת); לעברית מלאה במחיר נמוך יותר מומלץ Gemini Live 1.
                             </div>
 
                             <div
@@ -843,7 +843,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                     onClick={(e) => e.stopPropagation()}
                                 >
                                     <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0c4a6e' }}>
-                                        פרומפט מערכת נפרד ל-Full Duplex (לא משפיע על Gemini 4 Live או המודל המשולש)
+                                        פרומפט מערכת נפרד ל-Full Duplex (לא משפיע על Gemini Live 1 או המודל המשולש)
                                     </div>
                                     <textarea
                                         rows={7}
@@ -926,7 +926,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                         </div>
                     </div>
 
-                    {/* Full-width Gemini 4 Live VAD / Barge-In / Gain Tuning Panel */}
+                    {/* Full-width Gemini Live 1 VAD / Barge-In / Gain Tuning Panel */}
                     {showTuning && (
                         <div
                             style={{
@@ -945,7 +945,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                                 <div>
                                     <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#111827' }}>
-                                        כוונון מתקדם ל-Gemini 4 Live (VAD, התפרצויות ושמע נכנס)
+                                        כוונון מתקדם ל-Gemini Live 1 (VAD, התפרצויות ושמע נכנס)
                                     </div>
                                     <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
                                         התאמת רגישות זיהוי דיבור, המתנת שתיקה, חסימות והגברת קו הלקוח.
@@ -958,7 +958,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                         onClick={() =>
                                             savePatch(
                                                 { ...DEFAULT_TUNING },
-                                                '✅ כוונון Gemini 4 Live אופס לברירת המחדל.'
+                                                '✅ כוונון Gemini Live 1 אופס לברירת המחדל.'
                                             )
                                         }
                                         style={{
@@ -994,7 +994,7 @@ const VoiceEngineSwitcher = ({ onNavigateTab }) => {
                                                     input_audio_gain: Number(config.input_audio_gain),
                                                     silence_repeat_timeout_sec: Number(config.silence_repeat_timeout_sec ?? 10),
                                                 },
-                                                '✅ הגדרות ה-VAD וההתפרצויות של Gemini 4 Live נשמרו!'
+                                                '✅ הגדרות ה-VAD וההתפרצויות של Gemini Live 1 נשמרו!'
                                             )
                                         }
                                         style={{
