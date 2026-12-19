@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Activity, Users, ShieldAlert, LayoutDashboard, Mic, Cpu, Volume2, Sliders, Sparkles, MessageSquare, Bell } from 'lucide-react';
+import { Activity, Users, ShieldAlert, LayoutDashboard, Mic, Cpu, Volume2, Sliders, Sparkles, MessageSquare, Bell, Mail, Settings } from 'lucide-react';
 import LiveCallMonitor from './LiveCallMonitor';
 import UserCreditManager from './AdminUserList'; // Pending creation
 import SystemControlPanel from './AdminSystemPanel'; // Pending creation
@@ -14,6 +14,8 @@ import CallAnalysisManager from './CallAnalysisManager';
 import VoiceEngineSwitcher from './VoiceEngineSwitcher';
 import WhatsAppAdminPanel from './WhatsAppAdminPanel';
 import KeywordAlertsModal from './KeywordAlertsModal';
+import EmailSettingsManager from './EmailSettingsManager';
+import BotRuntimeSettingsManager from './BotRuntimeSettingsManager';
 
 const AdminDashboard = () => {
     const [activeTab, setActiveTab] = useState('live');
@@ -126,6 +128,10 @@ const AdminDashboard = () => {
                 return <CallAnalysisManager />;
             case 'whatsapp':
                 return <WhatsAppAdminPanel />;
+            case 'email_settings':
+                return <EmailSettingsManager />;
+            case 'bot_settings':
+                return <BotRuntimeSettingsManager />;
             default:
                 return <LiveCallMonitor />;
         }
@@ -244,6 +250,20 @@ const AdminDashboard = () => {
                 >
                     <MessageSquare size={18} />
                     WhatsApp Bot
+                </button>
+                <button
+                    style={styles.tab(activeTab === 'email_settings')}
+                    onClick={() => setActiveTab('email_settings')}
+                >
+                    <Mail size={18} />
+                    מיילים וניתוב
+                </button>
+                <button
+                    style={styles.tab(activeTab === 'bot_settings')}
+                    onClick={() => setActiveTab('bot_settings')}
+                >
+                    <Settings size={18} />
+                    הגדרות בוט
                 </button>
             </div>
 

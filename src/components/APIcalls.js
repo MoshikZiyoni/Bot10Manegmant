@@ -310,6 +310,31 @@ export const callsApi = {
       { timeout: 90000 }
     );
     return response.data;
+  },
+
+  getEmailNotificationSettings: async () => {
+    const response = await api.get('/api/admin/email-settings/');
+    return response.data;
+  },
+
+  updateEmailNotificationSettings: async (payload) => {
+    const response = await api.post('/api/admin/email-settings/update/', payload);
+    return response.data;
+  },
+
+  testEmailNotificationSettings: async (payload) => {
+    const response = await api.post('/api/admin/email-settings/test/', payload);
+    return response.data;
+  },
+
+  getBotRuntimeSettings: async () => {
+    const response = await api.get('/api/admin/bot-settings/');
+    return response.data;
+  },
+
+  updateBotRuntimeSettings: async (payload) => {
+    const response = await api.post('/api/admin/bot-settings/update/', payload);
+    return response.data;
   }
 };
 
